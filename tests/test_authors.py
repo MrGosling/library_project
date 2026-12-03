@@ -8,7 +8,7 @@ from backend.schemas.author import AuthorCreate
 
 @pytest.mark.asyncio
 async def test_get_authors_returns_authors(async_client: AsyncClient) -> None:
-    response = await async_client.get('/api/v1/authors')
+    response = await async_client.get('/api/v1/authors?limit=20')
 
     assert response.status_code == 200
     # Initial fake author with id 1 is created in FakeLibrarySession

@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from backend.api.v1.endpoints.reviews import router as reviews_router
 from backend.core.db import get_async_session
+from backend.core.exceptions import register_exception_handlers
 from backend.models.review import Review
 
 
@@ -65,6 +66,7 @@ def fake_session() -> FakeReviewSession:
 @pytest.fixture
 def client(fake_session: FakeReviewSession) -> TestClient:
     app = FastAPI()
+    register_exception_handlers(app)
     app.include_router(reviews_router, prefix='/api/v1/reviews')
 
     async def override_get_async_session():

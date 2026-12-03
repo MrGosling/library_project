@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from backend.api.v1.endpoints.users import router as users_router
 from backend.core.db import get_async_session
+from backend.core.exceptions import register_exception_handlers
 from backend.core.security import hash_password
 from backend.models.user import User
 
@@ -87,6 +88,7 @@ def fake_session() -> FakeUserSession:
 @pytest.fixture
 def client(fake_session: FakeUserSession) -> TestClient:
     app = FastAPI()
+    register_exception_handlers(app)
     app.include_router(users_router, prefix='/api/v1/users')
 
     async def override_get_async_session():
@@ -114,7 +116,7 @@ def test_register_fails_on_duplicate_username(client: TestClient) -> None:
         json={'username': 'existinguser', 'email': 'other@example.com', 'password': 'password123'},
     )
 
-    assert response.status_code == 400
+    assert response.status_code == 409
     assert response.json() == {'detail': 'Username already registered'}
 
 
@@ -124,7 +126,7 @@ def test_register_fails_on_duplicate_email(client: TestClient) -> None:
         json={'username': 'newuser', 'email': 'existing@example.com', 'password': 'password123'},
     )
 
-    assert response.status_code == 400
+    assert response.status_code == 409
     assert response.json() == {'detail': 'Email already registered'}
 
 

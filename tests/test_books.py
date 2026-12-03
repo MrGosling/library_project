@@ -47,7 +47,7 @@ async def test_get_books(async_client: AsyncClient) -> None:
         json={'title': 'Книга 2', 'pub_year': 2002, 'author_id': 1},
     )
 
-    response = await async_client.get('/api/v1/books')
+    response = await async_client.get('/api/v1/books?limit=20')
 
     assert response.status_code == 200
     assert [book['title'] for book in response.json()] == [

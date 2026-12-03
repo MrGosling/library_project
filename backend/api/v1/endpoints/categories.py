@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.db import get_async_session
+from backend.core.exceptions import ConflictError, NotFoundError
 from backend.models.category import Category
 from backend.schemas.category import CategoryCreate, CategoryRead
 
@@ -16,10 +17,7 @@ async def get_category_or_404(
     """Получить категорию по ID или вернуть 404."""
     category = await session.get(Category, category_id)
     if category is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail='Category not found',
-        )
+        raise NotFoundError('Category not found')
     return category
 
 
@@ -67,10 +65,7 @@ async def create_category(
         select(Category).where(Category.name == data.name)
     )
     if existing.scalar_one_or_none() is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail='Category with this name already exists',
-        )
+        raise ConflictError('Category with this name already exists')
     category = Category(**data.model_dump())
     session.add(category)
     await session.commit()
