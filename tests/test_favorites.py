@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from backend.api.v1.endpoints.favorites import router as favorites_router
 from backend.core.db import get_async_session
+from backend.core.exceptions import register_exception_handlers
 from backend.models.favorite import Favorite
 
 
@@ -65,6 +66,7 @@ def fake_session() -> FakeFavoriteSession:
 @pytest.fixture
 def client(fake_session: FakeFavoriteSession) -> TestClient:
     app = FastAPI()
+    register_exception_handlers(app)
     app.include_router(favorites_router, prefix='/api/v1/favorites')
 
     async def override_get_async_session():

@@ -13,6 +13,7 @@ from backend.api.v1.endpoints.authors import router as authors_router
 from backend.api.v1.endpoints.users import router as users_router
 from backend.api.v1.endpoints.ai import router as ai_router
 from backend.core.db import get_async_session
+from backend.core.exceptions import register_exception_handlers
 from backend.models.author import Author
 from backend.models.book import Book
 from backend.models.category import Category
@@ -139,6 +140,7 @@ class FakeLibrarySession:
 @pytest_asyncio.fixture
 async def async_client() -> AsyncIterator[httpx.AsyncClient]:
     app = FastAPI()
+    register_exception_handlers(app)
     # Добавляем слеш в конце, чтобы избежать 307 Redirect, 
     # так как многие роутеры FastAPI по умолчанию ожидают /
     app.include_router(books_router, prefix='/api/v1/books')

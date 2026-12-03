@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.api.routers import main_router
 from backend.core.config import settings
+from backend.core.exceptions import register_exception_handlers
 from backend.core.init_db import init_db
 
 
@@ -24,4 +25,5 @@ app.add_middleware(
     allow_headers=['*'],
 )
 
+register_exception_handlers(app)
 app.include_router(main_router)

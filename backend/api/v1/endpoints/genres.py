@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.db import get_async_session
+from backend.core.exceptions import ConflictError, NotFoundError
 from backend.models.genre import Genre
 from backend.schemas.genre import GenreCreate, GenreRead
 
@@ -16,10 +17,7 @@ async def get_genre_or_404(
     """Получить жанр по ID или вернуть 404."""
     genre = await session.get(Genre, genre_id)
     if genre is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail='Genre not found',
-        )
+        raise NotFoundError('Genre not found')
     return genre
 
 
@@ -67,10 +65,7 @@ async def create_genre(
         select(Genre).where(Genre.name == data.name)
     )
     if existing.scalar_one_or_none() is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail='Genre with this name already exists',
-        )
+        raise ConflictError('Genre with this name already exists')
     genre = Genre(**data.model_dump())
     session.add(genre)
     await session.commit()

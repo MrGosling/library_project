@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.db import get_async_session
+from backend.core.exceptions import NotFoundError
 from backend.models.review import Review
 from backend.schemas.review import ReviewCreate, ReviewRead
 
@@ -12,10 +13,7 @@ router = APIRouter()
 async def get_review_or_404(review_id: int, session: AsyncSession) -> Review:
     review = await session.get(Review, review_id)
     if review is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail='Review not found',
-        )
+        raise NotFoundError('Review not found')
     return review
 
 

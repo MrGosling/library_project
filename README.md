@@ -130,14 +130,30 @@ npm test
 
 Базовый URL: `http://localhost:8000/api/v1`
 
+### Пагинация и сортировка
+
+Для списков книг и авторов доступны параметры:
+- `page` — номер страницы (по умолчанию 1).
+- `per_page` — количество записей на страницу (по умолчанию 10, максимум 100).
+- `sort_by` — поле сортировки (по умолчанию `id` для книг и `full_name` для авторов).
+- `sort_order` — `asc` или `desc` (по умолчанию `asc`).
+
+Ответ содержит `items`, `total`, `page`, `per_page`, `total_pages`. При использовании `limit` или `offset` сохраняется прежний формат массива.
+
+Пример: `GET /books?page=2&per_page=5&sort_by=title&sort_order=desc`.
+
+### Обработка ошибок
+
+Некорректные параметры возвращают 422. Ошибки предметной области 404 и 409 обрабатываются глобально через `NotFoundError` и `ConflictError`.
+
 ### Книги (Books)
-- `GET /books` — Список всех книг.
+- `GET /books` — Список книг. Поддерживает пагинацию `page`, `per_page` и сортировку `sort_by` (`id`, `title`, `pub_year`, `author_id`), `sort_order`.
 - `GET /books/{book_id}` — Получение книги по ID.
 - `POST /books` — Добавление новой книги (требуется `author_id`).
 - `DELETE /books/{book_id}` — Удаление книги.
 
 ### Авторы (Authors)
-- `GET /authors` — Список авторов. Поддерживает фильтрацию `search`, а также `limit` и `offset`.
+- `GET /authors` — Список авторов. Поддерживает фильтрацию `search`, пагинацию `page`, `per_page` и сортировку `sort_by` (`id`, `full_name`, `birth_year`), `sort_order`.
 - `GET /authors/{author_id}` — Получение информации об авторе по ID.
 - `POST /authors` — Создание нового автора.
 - `PATCH /authors/{author_id}` — Обновление информации об авторе.
@@ -156,7 +172,7 @@ npm test
 - `DELETE /genres/{genre_id}` — Удаление жанра.
 
 ### Пользователи и Аутентификация (Users)
-- `POST /users/register` — Регистрация нового пользователя.
+- `POST /users/register` — Регистрация нового пользователя (при повторной регистрации — 409).
 - `POST /users/login` — Вход и получение токена.
 - `POST /users/change-password` — Смена пароля.
 - `POST /users/refresh-token` — Обновление токена.

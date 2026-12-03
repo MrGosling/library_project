@@ -1,6 +1,7 @@
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 
+from backend.core.exceptions import BadGatewayError, ServiceUnavailableError
 from backend.schemas.ai import RecommendationRequest, RecommendationResponse
 from backend.services.ai_recommendations import AIRecommendationService
 
@@ -17,22 +18,17 @@ async def get_book_recommendations(
         return await ai_service.recommend_books(payload)
 
     except httpx.ConnectError as exc:
-        raise HTTPException(
-            status_code=503,
-            detail='Ollama сервис не доступен. Проверьте, что ollama контейнер запущен.',
+        raise ServiceUnavailableError(
+            'Ollama сервис не доступен. Проверьте, что ollama контейнер запущен.'
         ) from exc
 
     except httpx.HTTPError as exc:
-        raise HTTPException(
-            status_code=503,
-            detail='Ошибка при обращении к Ollama сервису.',
+        raise ServiceUnavailableError(
+            'Ошибка при обращении к Ollama сервису.'
         ) from exc
 
     except ValueError as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=str(exc),
-        ) from exc
+        raise BadGatewayError(str(exc)) from exc
 
 
 @router.get('/health')
@@ -41,7 +37,4 @@ async def ai_health() -> dict:
         return await ai_service.ollama.health()
 
     except httpx.HTTPError as exc:
-        raise HTTPException(
-            status_code=503,
-            detail='Ollama сервис недоступен.',
-        ) from exc
+        raise ServiceUnavailableError('Ollama сервис недоступен.') from exc

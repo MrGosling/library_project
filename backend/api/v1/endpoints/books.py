@@ -1,11 +1,16 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.api.pagination import paginate
 from backend.core.db import get_async_session
+from backend.core.exceptions import NotFoundError
 from backend.models.author import Author
 from backend.models.book import Book, book_category
 from backend.schemas.book import BookCreate, BookRead, BookUpdate
+from backend.schemas.pagination import Page
 
 router = APIRouter()
 
@@ -13,10 +18,7 @@ router = APIRouter()
 def book_or_404(book: Book | None) -> Book:
     """Возвращает книгу или ошибку 404."""
     if book is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail='Книга не найдена',
-        )
+        raise NotFoundError('Книга не найдена')
     return book
 
 
@@ -24,10 +26,7 @@ async def check_author_exists(author_id: int, session: AsyncSession) -> Author:
     """Проверить, что автор существует, или вернуть 404."""
     author = await session.get(Author, author_id)
     if author is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail='Автор не найден',
-        )
+        raise NotFoundError('Автор не найден')
     return author
 
 
@@ -53,7 +52,7 @@ async def create_book(
 
 @router.get(
     '',
-    response_model=list[BookRead],
+    response_model=Page[BookRead] | list[BookRead],
     summary='Список книг',
 )
 async def get_books(
@@ -61,10 +60,14 @@ async def get_books(
     author_id: int | None = Query(default=None, description='Фильтр по автору'),
     category_id: int | None = Query(default=None, description='Фильтр по категории'),
     pub_year: int | None = Query(default=None, description='Фильтр по году издания'),
-    limit: int = Query(default=20, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
+    limit: int | None = Query(default=None, ge=1, le=100),
+    offset: int | None = Query(default=None, ge=0),
+    page: int = Query(default=1, ge=1),
+    per_page: int = Query(default=10, ge=1, le=100),
+    sort_by: Literal['id', 'title', 'pub_year', 'author_id'] = Query(default='id'),
+    sort_order: Literal['asc', 'desc'] = Query(default='asc'),
     session: AsyncSession = Depends(get_async_session),
-) -> list[Book]:
+) -> dict | list[Book]:
     statement = select(Book)
 
     if search:
@@ -78,9 +81,25 @@ async def get_books(
             book_category.c.category_id == category_id
         )
 
-    statement = statement.limit(limit).offset(offset)
-    result = await session.execute(statement)
-    return list(result.scalars().all())
+    # Старые запросы фронтенда остаются совместимыми: возвращаем массив.
+    if limit is not None or offset is not None:
+        statement = statement.order_by(Book.id)
+        result = await session.execute(
+            statement.limit(limit if limit is not None else 20)
+            .offset(offset if offset is not None else 0)
+        )
+        return list(result.scalars().all())
+
+    # Новый формат для практической работы.
+    return await paginate(
+        session,
+        statement,
+        model=Book,
+        page=page,
+        per_page=per_page,
+        sort_column=getattr(Book, sort_by),
+        sort_order=sort_order,
+    )
 
 
 @router.get(
