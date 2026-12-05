@@ -60,27 +60,68 @@ async def create_book(
 )
 async def get_books(
     search: str | None = Query(
-        default=None, description='Поиск по названию книги'
+        default=None,
+        description='Часть названия или описания книги без учёта регистра.',
     ),
-    title: str | None = Query(default=None),
+    title: str | None = Query(
+        default=None,
+        description='Точное название книги.',
+    ),
     author_id: int | None = Query(
-        default=None, description='Фильтр по автору'
+        default=None,
+        description='ID автора книги.',
     ),
     category_id: int | None = Query(
-        default=None, description='Фильтр по категории'
+        default=None,
+        description='ID категории, к которой относится книга.',
     ),
-    genre_id: int | None = Query(default=None),
+    genre_id: int | None = Query(
+        default=None,
+        description='ID жанра книги.',
+    ),
     pub_year: int | None = Query(
-        default=None, description='Фильтр по году издания'
+        default=None,
+        description='Точный год издания.',
     ),
-    pub_year_from: int | None = Query(default=None),
-    pub_year_to: int | None = Query(default=None),
-    sort_by: Literal['id', 'title', 'pub_year'] = Query(default='id'),
-    sort_order: Literal['asc', 'desc'] = Query(default='asc'),
-    limit: int = Query(default=20, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
+    pub_year_from: int | None = Query(
+        default=None,
+        description='Минимальный год издания включительно.',
+    ),
+    pub_year_to: int | None = Query(
+        default=None,
+        description='Максимальный год издания включительно.',
+    ),
+    sort_by: Literal['id', 'title', 'pub_year'] = Query(
+        default='id',
+        description='Поле сортировки результатов.',
+    ),
+    sort_order: Literal['asc', 'desc'] = Query(
+        default='asc',
+        description='По возрастанию (asc) или по убыванию (desc).',
+    ),
+    limit: int = Query(
+        default=20,
+        ge=1,
+        le=100,
+        description='Максимальное число записей на странице (от 1 до 100).',
+    ),
+    offset: int = Query(
+        default=0,
+        ge=0,
+        description='Число записей, пропускаемых после сортировки.',
+    ),
     session: AsyncSession = Depends(get_async_session),
 ) -> list[Book]:
+    """Возвращает страницу книг, удовлетворяющих всем заданным фильтрам.
+
+    Поиск применяется вместе с фильтрами. Пробелы по краям поисковой строки
+    игнорируются. Пустая строка или строка из пробелов отключает поиск.
+    Если нижняя граница диапазона лет больше верхней, API возвращает HTTP 422.
+
+    При равных значениях поля сортировки записи упорядочиваются по возрастанию
+    ID. Если на запрошенной странице нет записей, результатом будет пустой
+    список.
+    """
     statement = select(Book)
 
     # 1. Фильтрация

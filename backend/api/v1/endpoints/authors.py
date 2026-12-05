@@ -52,24 +52,60 @@ async def create_author(
 @router.get(
     '',
     response_model=list[AuthorRead],
+    summary='Список авторов',
 )
 async def get_authors(
-    search: str | None = Query(default=None),
-    full_name: str | None = Query(default=None),
-    birth_year: int | None = Query(default=None),
-    birth_year_from: int | None = Query(default=None),
-    birth_year_to: int | None = Query(default=None),
-    book_id: int | None = Query(default=None),
-    sort_by: Literal['id', 'full_name', 'birth_year'] = Query(
-        default='full_name'
+    search: str | None = Query(
+        default=None,
+        description='Часть полного имени или биографии без учёта регистра.',
     ),
-    sort_order: Literal['asc', 'desc'] = Query(default='asc'),
-    limit: int = Query(default=20, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
+    full_name: str | None = Query(
+        default=None,
+        description='Полное имя автора целиком.',
+    ),
+    birth_year: int | None = Query(
+        default=None,
+        description='Точный год рождения.',
+    ),
+    birth_year_from: int | None = Query(
+        default=None,
+        description='Минимальный год рождения включительно.',
+    ),
+    birth_year_to: int | None = Query(
+        default=None,
+        description='Максимальный год рождения включительно.',
+    ),
+    book_id: int | None = Query(
+        default=None,
+        description='ID книги, автор которой должен попасть в результат.',
+    ),
+    sort_by: Literal['id', 'full_name', 'birth_year'] = Query(
+        default='full_name',
+        description='Поле сортировки результатов.',
+    ),
+    sort_order: Literal['asc', 'desc'] = Query(
+        default='asc',
+        description='По возрастанию (asc) или по убыванию (desc).',
+    ),
+    limit: int = Query(
+        default=20, ge=1, le=100,
+        description='Максимальное число записей на странице (от 1 до 100).',
+    ),
+    offset: int = Query(
+        default=0, ge=0,
+        description='Число записей, пропускаемых после сортировки.',
+    ),
     session: AsyncSession = Depends(get_async_session),
 ) -> list[Author]:
-    """
-    Возвращает список авторов.
+    """Возвращает страницу авторов, удовлетворяющих всем заданным фильтрам.
+
+    Поиск применяется вместе с фильтрами. Пробелы по краям поисковой строки
+    игнорируются. Пустая строка или строка из пробелов отключает поиск.
+    Если нижняя граница диапазона лет больше верхней, API возвращает HTTP 422.
+
+    При равных значениях поля сортировки записи упорядочиваются по возрастанию
+    ID. Если на запрошенной странице нет записей, результатом будет пустой
+    список.
     """
     statement = select(Author)
 
