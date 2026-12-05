@@ -1,10 +1,13 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.db import get_async_session
 from backend.models.author import Author
+from backend.models.book import Book
 from backend.schemas.author import AuthorCreate, AuthorRead, AuthorUpdate
 
 router = APIRouter()
@@ -51,9 +54,16 @@ async def create_author(
     response_model=list[AuthorRead],
 )
 async def get_authors(
-    search: str | None = Query(
-        default=None, description='Поиск по ФИО автора'
+    search: str | None = Query(default=None),
+    full_name: str | None = Query(default=None),
+    birth_year: int | None = Query(default=None),
+    birth_year_from: int | None = Query(default=None),
+    birth_year_to: int | None = Query(default=None),
+    book_id: int | None = Query(default=None),
+    sort_by: Literal['id', 'full_name', 'birth_year'] = Query(
+        default='full_name'
     ),
+    sort_order: Literal['asc', 'desc'] = Query(default='asc'),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     session: AsyncSession = Depends(get_async_session),
@@ -63,17 +73,64 @@ async def get_authors(
     """
     statement = select(Author)
 
-    if search:
-        statement = statement.where(Author.full_name.ilike(f'%{search}%'))
+    # 1. Фильтрация
+    if full_name is not None:
+        statement = statement.where(Author.full_name == full_name)
 
-    statement = (
-        statement.order_by(Author.full_name)
-        .limit(limit=limit)
-        .offset(offset=offset)
-    )
+    if birth_year is not None:
+        statement = statement.where(Author.birth_year == birth_year)
 
+    if birth_year_from is not None:
+        statement = statement.where(Author.birth_year >= birth_year_from)
+
+    if birth_year_to is not None:
+        statement = statement.where(Author.birth_year <= birth_year_to)
+
+    if book_id is not None:
+        statement = statement.where(Author.books.any(Book.id == book_id))
+
+    # Проверка диапазона
+    if (
+        birth_year_from is not None
+        and birth_year_to is not None
+        and birth_year_from > birth_year_to
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail='Некорректный диапазон годов рождения',
+        )
+
+    # 2. Поиск
+    if search and search.strip():
+        pattern = f'%{search.strip()}%'
+
+        statement = statement.where(
+            or_(
+                Author.full_name.ilike(pattern),
+                Author.bio.ilike(pattern),
+            )
+        )
+
+    # 3. Сортировка
+    sort_columns = {
+        'id': Author.id,
+        'full_name': Author.full_name,
+        'birth_year': Author.birth_year,
+    }
+
+    column = sort_columns[sort_by]
+
+    if sort_order == 'desc':
+        statement = statement.order_by(column.desc())
+    else:
+        statement = statement.order_by(column.asc())
+
+    if sort_by != 'id':
+        statement = statement.order_by(Author.id.asc())
+
+    # 4. Пагинация
+    statement = statement.limit(limit).offset(offset)
     result = await session.execute(statement)
-
     return list(result.scalars().all())
 
 
