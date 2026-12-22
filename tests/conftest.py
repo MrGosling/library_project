@@ -14,11 +14,12 @@ from backend.api.v1.endpoints.users import router as users_router
 from backend.api.v1.endpoints.ai import router as ai_router
 from backend.core.db import get_async_session
 from backend.core.exceptions import register_exception_handlers
+from backend.core.dependencies import get_current_user
 from backend.models.author import Author
 from backend.models.book import Book
 from backend.models.category import Category
 from backend.models.genre import Genre
-from backend.models.user import User
+from backend.models.user import User, UserRole
 
 ModelT = TypeVar('ModelT', Author, Book, Category, Genre, User)
 
@@ -140,6 +141,7 @@ class FakeLibrarySession:
 @pytest_asyncio.fixture
 async def async_client() -> AsyncIterator[httpx.AsyncClient]:
     app = FastAPI()
+    app.dependency_overrides[get_current_user] = library_admin
     register_exception_handlers(app)
     # Добавляем слеш в конце, чтобы избежать 307 Redirect, 
     # так как многие роутеры FastAPI по умолчанию ожидают /
@@ -162,3 +164,14 @@ async def async_client() -> AsyncIterator[httpx.AsyncClient]:
         transport=transport, base_url='http://test', follow_redirects=True
     ) as client:
         yield client
+
+
+def library_admin() -> User:
+    return User(
+        id=1,
+        username='admin',
+        email='admin@example.com',
+        password='unused',
+        role=UserRole.ADMIN,
+        is_active=True,
+    )

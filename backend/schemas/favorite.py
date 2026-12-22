@@ -2,13 +2,12 @@ from pydantic import BaseModel, ConfigDict
 
 
 class FavoriteBase(BaseModel):
-    user_id: int
     book_id: int
     is_read: bool = False
 
 
 class FavoriteCreate(FavoriteBase):
-    pass
+    model_config = ConfigDict(extra='forbid')
 
 
 class FavoriteUpdate(BaseModel):
@@ -19,3 +18,4 @@ class FavoriteRead(FavoriteBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    user_id: int
