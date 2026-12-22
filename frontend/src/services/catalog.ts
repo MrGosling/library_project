@@ -1,8 +1,13 @@
 import api from '../api.js';
-import type { Author, AuthorCreate, Category, Genre, ListParams } from '../types.js';
+import type { Author, AuthorCreate, Category, Genre, ListParams, Page } from '../types.js';
 
 export async function getAuthors(params: ListParams = {}): Promise<Author[]> {
   const { data } = await api.get<Author[]>('/authors', { params });
+  return data;
+}
+
+export async function getAuthorsPage(params: ListParams = {}): Promise<Page<Author>> {
+  const { data } = await api.get<Page<Author>>('/authors', { params });
   return data;
 }
 

@@ -65,7 +65,7 @@ test('после сброса запоздавший ответ поиска н�
     expect.objectContaining({ search: 'море' })
   );
 
-  await user.click(screen.getByRole('button', { name: 'Сбросить' }));
+  await user.click(screen.getByRole('button', { name: 'Сбросить фильтры' }));
   await screen.findByText('Атлас');
 
   await act(async () => {
@@ -82,6 +82,6 @@ test('ошибка загрузки жанров видна рядом с нед
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Не удалось загрузить жанры'
   );
-  expect(screen.getByRole('combobox', { name: 'Жанр' })).toBeDisabled();
+  expect(screen.getByRole('group', { name: 'Жанры' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Найти' })).toBeEnabled();
 });

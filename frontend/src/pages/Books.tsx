@@ -2,23 +2,25 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 
 import BookCard from '../components/BookCard';
+import FiltersPanel, { type ActiveFilterChip } from '../components/FiltersPanel';
 import Loader from '../components/Loader';
 import Message from '../components/Message';
 import { useAuth } from '../context/AuthContext';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { useUrlFilters } from '../hooks/useUrlFilters';
 import { getAuthors, getCategories, getGenres } from '../services/catalog';
 import { createBook, getBooks } from '../services/books';
 import { getErrorMessage } from '../utils/error';
-import type { Author, Book, Category, Genre } from '../types';
+import type { Author, Book, Category, Genre, ListParams } from '../types';
 
 interface Filters {
   search: string;
   title: string;
   author_id: string;
   category_id: string;
-  genre_id: string;
-  pub_year: string;
   pub_year_from: string;
   pub_year_to: string;
+  genre_ids: string[];
   sort_by: string;
   sort_order: string;
 }
@@ -35,16 +37,18 @@ const DEFAULT_FILTERS: Filters = {
   title: '',
   author_id: '',
   category_id: '',
-  genre_id: '',
-  pub_year: '',
   pub_year_from: '',
   pub_year_to: '',
+  genre_ids: [],
   sort_by: 'id',
   sort_order: 'asc',
 };
 
 function Books() {
   const { isAuthenticated } = useAuth();
+  const { filters, patchFilters, resetFilters } = useUrlFilters(DEFAULT_FILTERS);
+  const debouncedSearch = useDebouncedValue(filters.search, 500);
+  const [searchImmediately, setSearchImmediately] = useState(false);
 
   const [books, setBooks] = useState<Book[]>([]);
   const [authors, setAuthors] = useState<Author[]>([]);
@@ -52,9 +56,7 @@ function Books() {
   const [genres, setGenres] = useState<Genre[] | null>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
-  const [filters, setFilters] = useState<Filters>({ ...DEFAULT_FILTERS });
-  const [appliedFilters, setAppliedFilters] = useState<Filters>({ ...DEFAULT_FILTERS });
+  const [shareMessage, setShareMessage] = useState('');
   const [page, setPage] = useState(0);
   const [refreshVersion, setRefreshVersion] = useState(0);
 
@@ -66,24 +68,55 @@ function Books() {
     return map;
   }, [authors]);
 
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError('');
-
-    const params: Record<string, string | number> = {
+  const requestParams = useMemo(() => {
+    const params: ListParams = {
       limit: PAGE_SIZE,
       offset: page * PAGE_SIZE,
+      sort_by: filters.sort_by,
+      sort_order: filters.sort_order,
     };
-    Object.entries(appliedFilters).forEach(([key, value]) => {
-      if (value !== '') params[key] = value;
-    });
+    const search = (searchImmediately ? filters.search : debouncedSearch).trim();
+
+    if (search) params.search = search;
+    if (filters.title) params.title = filters.title;
+    if (filters.author_id) params.author_id = Number(filters.author_id);
+    if (filters.category_id) params.category_id = Number(filters.category_id);
+    if (filters.pub_year_from) params.pub_year_from = Number(filters.pub_year_from);
+    if (filters.pub_year_to) params.pub_year_to = Number(filters.pub_year_to);
+    if (filters.genre_ids.length > 0) {
+      params.genre_ids = filters.genre_ids.map(Number);
+    }
+
+    return params;
+  }, [page, filters, debouncedSearch, searchImmediately]);
+
+  const requestKey = JSON.stringify(requestParams);
+
+  useEffect(() => {
+    let active = true;
+    const params = JSON.parse(requestKey) as ListParams;
+
+    if (
+      params.pub_year_from !== undefined &&
+      params.pub_year_to !== undefined &&
+      Number(params.pub_year_from) > Number(params.pub_year_to)
+    ) {
+      setError('Начальный год не может быть больше конечного');
+      setBooks([]);
+      setLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    setLoading(true);
+    setError('');
 
     getBooks(params)
       .then((data) => {
         if (active) setBooks(data);
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         if (active) setError(getErrorMessage(err, 'Не удалось загрузить книги'));
       })
       .finally(() => {
@@ -93,55 +126,133 @@ function Books() {
     return () => {
       active = false;
     };
-  }, [appliedFilters, page, refreshVersion]);
+  }, [requestKey, refreshVersion]);
 
   useEffect(() => {
+    let active = true;
+
     getAuthors({ limit: 100 })
-      .then(setAuthors)
-      .catch(() => setAuthors([]));
+      .then((data) => {
+        if (active) setAuthors(data);
+      })
+      .catch(() => {
+        if (active) setAuthors([]);
+      });
 
     getCategories()
-      .then(setCategories)
-      .catch(() => setCategories([]));
+      .then((data) => {
+        if (active) setCategories(data);
+      })
+      .catch(() => {
+        if (active) setCategories([]);
+      });
 
     getGenres()
-      .then(setGenres)
-      .catch(() => setGenres(null));
+      .then((data) => {
+        if (active) setGenres(data);
+      })
+      .catch(() => {
+        if (active) setGenres(null);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const handleFilterChange = (
-    event: ChangeEvent<HTMLInputElement | HTMLSelectElement>
-  ) => {
-    const { name, value } = event.target;
-    setFilters((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+  const handleFieldChange = (name: string, value: string) => {
+    patchFilters({ [name]: value } as Partial<Filters>);
+    setPage(0);
+    setError('');
+    setSearchImmediately(false);
   };
 
-  const handleFilterSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const handleSearchChange = (value: string) => {
+    setSearchImmediately(false);
+    patchFilters({ search: value });
+    setPage(0);
+  };
 
-    const { pub_year_from, pub_year_to } = filters;
+  const handleCheckboxChange = (_name: string, value: string, checked: boolean) => {
+    const next = checked
+      ? Array.from(new Set([...filters.genre_ids, value]))
+      : filters.genre_ids.filter((genreId) => genreId !== value);
 
-    if (
-      pub_year_from !== '' &&
-      pub_year_to !== '' &&
-      Number(pub_year_from) > Number(pub_year_to)
+    patchFilters({ genre_ids: next });
+    setPage(0);
+  };
+
+  const handleApply = () => {
+    setSearchImmediately(true);
+    setPage(0);
+  };
+
+  const handleReset = () => {
+    resetFilters();
+    setSearchImmediately(false);
+    setPage(0);
+    setError('');
+    setShareMessage('');
+  };
+
+  const handleShare = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setShareMessage('Ссылка с фильтрами скопирована.');
+    } catch {
+      setShareMessage('Не удалось скопировать ссылку. Скопируйте адрес из строки браузера.');
+    }
+  };
+
+  const removeChip = (id: string) => {
+    if (id.startsWith('genre_ids:')) {
+      const genreId = id.slice('genre_ids:'.length);
+      patchFilters({
+        genre_ids: filters.genre_ids.filter((value) => value !== genreId),
+      });
+    } else if (
+      id === 'search' ||
+      id === 'title' ||
+      id === 'author_id' ||
+      id === 'category_id' ||
+      id === 'pub_year_from' ||
+      id === 'pub_year_to'
     ) {
-      setError('Начальный год не может быть больше конечного');
-      return;
+      patchFilters({ [id]: '' } as Partial<Filters>);
+      setSearchImmediately(false);
     }
 
     setPage(0);
-    setAppliedFilters({ ...filters });
   };
 
-  const resetFilters = () => {
-    setFilters({ ...DEFAULT_FILTERS });
-    setAppliedFilters({ ...DEFAULT_FILTERS });
-    setPage(0);
-  };
+  const chips: ActiveFilterChip[] = [];
+  if (filters.search) chips.push({ id: 'search', label: 'Поиск: ' + filters.search });
+  if (filters.title) chips.push({ id: 'title', label: 'Название: ' + filters.title });
+
+  const selectedAuthor = authors.find((author) => String(author.id) === filters.author_id);
+  if (selectedAuthor) {
+    chips.push({ id: 'author_id', label: 'Автор: ' + selectedAuthor.full_name });
+  }
+
+  const selectedCategory = categories.find((category) => String(category.id) === filters.category_id);
+  if (selectedCategory) {
+    chips.push({ id: 'category_id', label: 'Категория: ' + selectedCategory.name });
+  }
+
+  if (filters.pub_year_from) {
+    chips.push({ id: 'pub_year_from', label: 'Год от: ' + filters.pub_year_from });
+  }
+  if (filters.pub_year_to) {
+    chips.push({ id: 'pub_year_to', label: 'Год до: ' + filters.pub_year_to });
+  }
+
+  filters.genre_ids.forEach((genreId) => {
+    const genre = genres?.find((item) => String(item.id) === genreId);
+    chips.push({
+      id: 'genre_ids:' + genreId,
+      label: 'Жанр: ' + (genre?.name ?? genreId),
+    });
+  });
 
   return (
     <div className="books-page">
@@ -149,127 +260,103 @@ function Books() {
         <h1>Каталог книг</h1>
       </div>
 
-      <form className="filters card" onSubmit={handleFilterSubmit}>
-        <input
-          className="filters__search"
-          name="search"
-          placeholder="Поиск по названию или описанию..."
-          value={filters.search}
-          onChange={handleFilterChange}
-        />
+      <FiltersPanel
+        title="Фильтры книг"
+        searchValue={filters.search}
+        searchPlaceholder="Поиск по названию или описанию..."
+        textFilters={[
+          {
+            name: 'title',
+            label: 'Точное название',
+            value: filters.title,
+            placeholder: 'Название книги',
+          },
+        ]}
+        selects={[
+          {
+            name: 'author_id',
+            label: 'Автор',
+            value: filters.author_id,
+            options: [
+              { value: '', label: 'Все авторы' },
+              ...authors.map((author) => ({
+                value: String(author.id),
+                label: author.full_name,
+              })),
+            ],
+          },
+          {
+            name: 'category_id',
+            label: 'Категория',
+            value: filters.category_id,
+            options: [
+              { value: '', label: 'Все категории' },
+              ...categories.map((category) => ({
+                value: String(category.id),
+                label: category.name,
+              })),
+            ],
+          },
+          {
+            name: 'sort_by',
+            label: 'Сортировать по',
+            value: filters.sort_by,
+            options: [
+              { value: 'id', label: 'ID' },
+              { value: 'title', label: 'Название' },
+              { value: 'pub_year', label: 'Год издания' },
+              { value: 'author_id', label: 'Автор' },
+            ],
+          },
+          {
+            name: 'sort_order',
+            label: 'Порядок',
+            value: filters.sort_order,
+            options: [
+              { value: 'asc', label: 'По возрастанию' },
+              { value: 'desc', label: 'По убыванию' },
+            ],
+          },
+        ]}
+        numericRanges={[
+          {
+            fromName: 'pub_year_from',
+            toName: 'pub_year_to',
+            label: 'Год издания',
+            fromValue: filters.pub_year_from,
+            toValue: filters.pub_year_to,
+            fromPlaceholder: 'От года',
+            toPlaceholder: 'До года',
+          },
+        ]}
+        checkboxGroups={[
+          {
+            name: 'genre_ids',
+            label: 'Жанры',
+            values: filters.genre_ids,
+            options: (genres ?? []).map((genre) => ({
+              value: String(genre.id),
+              label: genre.name,
+            })),
+            disabled: genres === null,
+          },
+        ]}
+        chips={chips}
+        shareMessage={shareMessage}
+        onSearchChange={handleSearchChange}
+        onFieldChange={handleFieldChange}
+        onCheckboxChange={handleCheckboxChange}
+        onRemoveChip={removeChip}
+        onApply={handleApply}
+        onReset={handleReset}
+        onShare={handleShare}
+      />
 
-        <input
-          name="title"
-          placeholder="Точное название"
-          value={filters.title}
-          onChange={handleFilterChange}
-        />
-
-        <select
-          name="author_id"
-          value={filters.author_id}
-          onChange={handleFilterChange}
-        >
-          <option value="">Все авторы</option>
-          {authors.map((author) => (
-            <option key={author.id} value={author.id}>
-              {author.full_name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          name="category_id"
-          value={filters.category_id}
-          onChange={handleFilterChange}
-        >
-          <option value="">Все категории</option>
-          {categories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          name="genre_id"
-          aria-label="Жанр"
-          aria-describedby={genres === null ? 'genre-error' : undefined}
-          disabled={genres === null}
-          value={filters.genre_id}
-          onChange={handleFilterChange}
-        >
-          <option value="">Все жанры</option>
-          {genres?.map((genre) => (
-            <option key={genre.id} value={genre.id}>
-              {genre.name}
-            </option>
-          ))}
-        </select>
-
-        {genres === null && (
-          <span id="genre-error" role="alert">
-            Не удалось загрузить жанры.
-          </span>
-        )}
-
-        <input
-          type="number"
-          name="pub_year"
-          placeholder="Точный год"
-          aria-label="Точный год издания"
-          value={filters.pub_year}
-          onChange={handleFilterChange}
-        />
-
-        <input
-          type="number"
-          name="pub_year_from"
-          placeholder="Год от"
-          aria-label="Начальный год издания"
-          value={filters.pub_year_from}
-          onChange={handleFilterChange}
-        />
-
-        <input
-          type="number"
-          name="pub_year_to"
-          placeholder="Год до"
-          aria-label="Конечный год издания"
-          value={filters.pub_year_to}
-          onChange={handleFilterChange}
-        />
-
-        <select
-          name="sort_by"
-          aria-label="Поле сортировки"
-          value={filters.sort_by}
-          onChange={handleFilterChange}
-        >
-          <option value="id">По ID</option>
-          <option value="title">По названию</option>
-          <option value="pub_year">По году издания</option>
-        </select>
-
-        <select
-          name="sort_order"
-          aria-label="Порядок сортировки"
-          value={filters.sort_order}
-          onChange={handleFilterChange}
-        >
-          <option value="asc">По возрастанию</option>
-          <option value="desc">По убыванию</option>
-        </select>
-
-        <button type="submit" className="btn btn--primary">
-          Найти
-        </button>
-
-        <button type="button" className="btn btn--ghost" onClick={resetFilters}>
-          Сбросить
-        </button>
-      </form>
-
+      {genres === null && (
+        <Message type="error">
+          Не удалось загрузить жанры. Фильтр жанров недоступен.
+        </Message>
+      )}
       <Message type="error">{error}</Message>
 
       {isAuthenticated && (

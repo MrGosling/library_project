@@ -252,3 +252,25 @@ async def test_authors_combined(catalog_client, pagination):
 async def test_invalid_parameters(catalog_client, endpoint, params):
     response = await catalog_client.get(f'/api/v1/{endpoint}', params=params)
     assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_book_filter_by_multiple_genres(catalog_client, session: Session):
+    adventure = Genre(id=2, name='Adventure')
+    book_without_genre = session.get(Book, 4)
+    assert book_without_genre is not None
+    book_without_genre.genres = [adventure]
+    session.add(adventure)
+    session.commit()
+
+    response = await catalog_client.get(
+        '/api/v1/books',
+        params=[
+            ('limit', '20'),
+            ('genre_ids', '1'),
+            ('genre_ids', '2'),
+        ],
+    )
+
+    assert response.status_code == 200
+    assert [book['id'] for book in response.json()] == [1, 2, 3, 4]

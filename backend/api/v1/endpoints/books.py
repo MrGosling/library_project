@@ -9,6 +9,7 @@ from backend.core.db import get_async_session
 from backend.core.exceptions import NotFoundError, ValidationError
 from backend.models.author import Author
 from backend.models.book import Book, book_category, book_genre
+from backend.models.genre import Genre
 from backend.schemas.book import BookCreate, BookRead, BookUpdate
 from backend.schemas.pagination import Page
 
@@ -74,7 +75,11 @@ async def get_books(
     ),
     genre_id: int | None = Query(
         default=None,
-        description='ID жанра книги.',
+        description='ID одного жанра книги (для обратной совместимости).',
+    ),
+    genre_ids: list[int] | None = Query(
+        default=None,
+        description='Список ID жанров. Книга подходит, если у неё есть хотя бы один выбранный жанр.',
     ),
     pub_year: int | None = Query(
         default=None,
@@ -144,6 +149,9 @@ async def get_books(
         statement = statement.join(book_genre).where(
             book_genre.c.genre_id == genre_id
         )
+
+    if genre_ids:
+        statement = statement.where(Book.genres.any(Genre.id.in_(genre_ids)))
 
     # Проверка диапазона издания
     if (

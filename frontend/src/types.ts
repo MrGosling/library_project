@@ -23,6 +23,14 @@ export interface Author {
   updated_at?: string;
 }
 
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  per_page: number;
+  total_pages: number;
+}
+
 export interface Category {
   id: number;
   name: string;
@@ -87,7 +95,13 @@ export interface ChangePasswordPayload {
 }
 
 export interface ListParams {
-  [key: string]: string | number | boolean | undefined;
+  [key: string]:
+    | string
+    | number
+    | boolean
+    | string[]
+    | number[]
+    | undefined;
 }
 
 export interface AuthorCreate {

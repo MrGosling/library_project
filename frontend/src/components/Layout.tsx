@@ -24,7 +24,10 @@ function Layout() {
               Главная
             </NavLink>
             <NavLink to="/books" className="nav__link">
-              Каталог
+              Книги
+            </NavLink>
+            <NavLink to="/authors" className="nav__link">
+              Авторы
             </NavLink>
             {isAuthenticated && (
               <>
