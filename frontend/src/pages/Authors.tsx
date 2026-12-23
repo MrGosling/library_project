@@ -1,394 +1,412 @@
-import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
-import { Link } from 'react-router-dom';
-
-import Table from '../components/ui/Table';
-import Button from '../components/ui/Button';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Loader from '../components/Loader';
-import Message from '../components/Message';
+import { FiltersPanel } from '../components/FiltersPanel';
+import { ActiveFiltersChips, FilterChip } from '../components/ActiveFiltersChips';
+import { useDebounce } from '../hooks/useDebounce';
 
-import { useAuth } from '../context/AuthContext';
-import { useNotification } from '../context/NotificationContext';
+type SortOrder = 'asc' | 'desc';
+type AuthorSortBy = 'id' | 'full_name' | 'birth_year';
 
-import {
-    getAuthorsPage,
-    deleteAuthor,
-} from '../services/catalog';
-
-import { getErrorMessage } from '../utils/error';
-
-import type {
-    Author,
-    AuthorListParams,
-    Page,
-    SortOrder,
-} from '../types';
-
-const PAGE_SIZE = 10;
-
-const DEFAULT_FILTERS = {
-    search: '',
-    birth_year_from: '',
-    birth_year_to: '',
-};
-
-function Authors() {
-    // ===== Состояния =====
-    const { isAuthenticated } = useAuth();
-    const { notify } = useNotification();
-
-    const [data, setData] = useState<Page<Author> | null>(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-
-    const [filters, setFilters] = useState(DEFAULT_FILTERS);
-
-    const [appliedFilters, setAppliedFilters] =
-        useState(DEFAULT_FILTERS);
-
-    const [page, setPage] = useState(1);
-
-    const [sortBy, setSortBy] = useState<
-        NonNullable<AuthorListParams['sort_by']>
-    >('full_name');
-
-    const [sortOrder, setSortOrder] =
-        useState<SortOrder>('asc');
-
-    const [deletingId, setDeletingId] =
-        useState<number | null>(null);
-
-    const [refreshVersion, setRefreshVersion] = useState(0);
-
-    // ===== Загрузка авторов =====
-    useEffect(() => {
-        let active = true;
-
-        setLoading(true);
-        setError('');
-
-        const params: AuthorListParams = {
-            page,
-            per_page: PAGE_SIZE,
-            sort_by: sortBy,
-            sort_order: sortOrder,
-
-            search: appliedFilters.search.trim() || undefined,
-
-            birth_year_from: appliedFilters.birth_year_from
-                ? Number(appliedFilters.birth_year_from)
-                : undefined,
-
-            birth_year_to: appliedFilters.birth_year_to
-                ? Number(appliedFilters.birth_year_to)
-                : undefined,
-        };
-
-        getAuthorsPage(params)
-            .then((result) => {
-                if (!active) return;
-
-                if (page > Math.max(1, result.total_pages)) {
-                    setPage(Math.max(1, result.total_pages));
-                    return;
-                }
-
-                setData(result);
-                notify(
-                    `Найдено авторов: ${result.total}`,
-                    'info'
-                );
-            })
-            .catch((err) => {
-                if (!active) return;
-
-                setData(null);
-
-                const message = getErrorMessage(
-                    err,
-                    'Не удалось загрузить авторов'
-                );
-
-                setError(message);
-                notify(message, 'error');
-            })
-            .finally(() => {
-                if (active) setLoading(false);
-            });
-
-        return () => {
-            active = false;
-        };
-    }, [
-        page,
-        sortBy,
-        sortOrder,
-        appliedFilters,
-        refreshVersion,
-        notify,
-    ]);
-
-    // ===== Обработка фильтрации и поиска =====
-    const handleFilterSubmit = (
-        event: FormEvent<HTMLFormElement>
-    ) => {
-        event.preventDefault();
-
-        const { birth_year_from, birth_year_to } = filters;
-
-        if (
-            birth_year_from &&
-            birth_year_to &&
-            Number(birth_year_from) > Number(birth_year_to)
-        ) {
-            setError(
-                'Начальный год не может быть больше конечного'
-            );
-            return;
-        }
-
-        setError('');
-        setPage(1);
-        setAppliedFilters({ ...filters });
-    };
-
-    const resetFilters = () => {
-        setFilters({ ...DEFAULT_FILTERS });
-        setAppliedFilters({ ...DEFAULT_FILTERS });
-        setSortBy('full_name');
-        setSortOrder('asc');
-        setPage(1);
-        setError('');
-    };
-
-    // Обработка сортировки
-    const handleSort = (key: keyof Author) => {
-        if (
-            key !== 'id' &&
-            key !== 'full_name' &&
-            key !== 'birth_year'
-        ) {
-            return;
-        }
-
-        const order: SortOrder =
-            sortBy === key && sortOrder === 'asc'
-                ? 'desc'
-                : 'asc';
-
-        setSortBy(key);
-        setSortOrder(order);
-        setPage(1);
-    };
-
-    // ===== Удаление автора с подтверждением =====
-    const handleDelete = async (author: Author) => {
-        const confirmed = window.confirm(
-            `Вы действительно хотите удалить автора «${author.full_name}»?`
-        );
-
-        if (!confirmed) return;
-
-        setDeletingId(author.id);
-        setError('');
-
-        try {
-            await deleteAuthor(author.id);
-            notify(
-                `Автор «${author.full_name}» успешно удалён`,
-                'success'
-            );
-
-            if (data?.items.length === 1 && page > 1) {
-                setPage((prev) => prev - 1);
-            } else {
-                setRefreshVersion((prev) => prev + 1);
-            }
-        } catch (err) {
-            notify(
-                getErrorMessage(err, 'Не удалось удалить автора'),
-                'error'
-            );
-        } finally {
-            setDeletingId(null);
-        }
-    };
-
-    return (
-        <div className="authors-page">
-            <div className="page-head">
-                <h1>Авторы</h1>
-
-                {isAuthenticated && (
-                    <Link
-                        to="/authors/new"
-                        className="btn btn--primary"
-                    >
-                        + Добавить автора
-                    </Link>
-                )}
-            </div>
-
-            <form
-                className="filters card"
-                onSubmit={handleFilterSubmit}
-            >
-                <input
-                    className="filters__search"
-                    placeholder="Поиск по ФИО или биографии..."
-                    value={filters.search}
-                    onChange={(event) =>
-                        setFilters((prev) => ({
-                            ...prev,
-                            search: event.target.value,
-                        }))
-                    }
-                />
-
-                <input
-                    type="number"
-                    min="0"
-                    placeholder="Год рождения от"
-                    aria-label="Год рождения от"
-                    value={filters.birth_year_from}
-                    onChange={(event) =>
-                        setFilters((prev) => ({
-                            ...prev,
-                            birth_year_from: event.target.value,
-                        }))
-                    }
-                />
-
-                <input
-                    type="number"
-                    min="0"
-                    placeholder="Год рождения до"
-                    aria-label="Год рождения до"
-                    value={filters.birth_year_to}
-                    onChange={(event) =>
-                        setFilters((prev) => ({
-                            ...prev,
-                            birth_year_to: event.target.value,
-                        }))
-                    }
-                />
-
-                <Button type="submit">
-                    Найти
-                </Button>
-
-                <Button
-                    variant="secondary"
-                    onClick={resetFilters}
-                >
-                    Сбросить
-                </Button>
-            </form>
-
-            <Message type="error">{error}</Message>
-
-            {loading ? (
-                <Loader />
-            ) : data ? (
-                <>
-                    <p>Найдено авторов: {data.total}</p>
-
-                    {data.items.length === 0 ? (
-                        <p className="empty">
-                            Авторы не найдены.
-                        </p>
-                    ) : (
-                        <Table<Author>
-                            data={data.items}
-                            rowKey={(author) => author.id}
-                            sortBy={sortBy}
-                            sortOrder={sortOrder}
-                            onSort={handleSort}
-                            columns={[
-                                {
-                                    key: 'id',
-                                    title: 'ID',
-                                    sortable: true,
-                                },
-                                {
-                                    key: 'full_name',
-                                    title: 'ФИО',
-                                    sortable: true,
-                                },
-                                {
-                                    key: 'birth_year',
-                                    title: 'Год рождения',
-                                    sortable: true,
-                                    render: (author) =>
-                                        author.birth_year ?? '—',
-                                },
-                                {
-                                    key: 'bio',
-                                    title: 'Биография',
-                                    render: (author) =>
-                                        author.bio
-                                            ? author.bio.length > 100
-                                                ? `${author.bio.slice(0, 100)}...`
-                                                : author.bio
-                                            : '—',
-                                },
-                            ]}
-                            renderActions={
-                                isAuthenticated
-                                    ? (author) => (
-                                        <>
-                                            <Link
-                                                to={`/authors/${author.id}/edit`}
-                                                className="btn btn--ghost"
-                                            >
-                                                Редактировать
-                                            </Link>
-
-                                            <Button
-                                                variant="secondary"
-                                                disabled={deletingId !== null}
-                                                onClick={() => handleDelete(author)}
-                                            >
-                                                {deletingId === author.id
-                                                    ? 'Удаление...'
-                                                    : 'Удалить'}
-                                            </Button>
-                                        </>
-                                    )
-                                    : undefined
-                            }
-                        />
-                    )}
-
-                    <div className="pagination">
-                        <Button
-                            variant="secondary"
-                            disabled={page <= 1 || deletingId !== null}
-                            onClick={() => setPage((prev) => prev - 1)}
-                        >
-                            ← Назад
-                        </Button>
-
-                        <span>
-                            Страница {page} из {Math.max(1, data.total_pages)}
-                        </span>
-
-                        <Button
-                            variant="secondary"
-                            disabled={
-                                page >= data.total_pages ||
-                                deletingId !== null
-                            }
-                            onClick={() => setPage((prev) => prev + 1)}
-                        >
-                            Вперёд →
-                        </Button>
-                    </div>
-                </>
-            ) : null}
-        </div>
-    );
+interface AuthorFilters {
+  search: string;
+  birth_year_from: string;
+  birth_year_to: string;
+  sort_by: AuthorSortBy;
+  sort_order: SortOrder;
 }
 
-export default Authors;
+const DEFAULT_FILTERS: AuthorFilters = {
+  search: '',
+  birth_year_from: '',
+  birth_year_to: '',
+  sort_by: 'id',
+  sort_order: 'asc',
+};
 
+const envBase = ((import.meta as any).env?.VITE_API_URL as string) || '';
+const cleanBase = envBase.replace(/\/+$/, '');
+
+function getAuthHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  const token =
+    localStorage.getItem('token') ||
+    localStorage.getItem('access_token') ||
+    localStorage.getItem('auth_token');
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+function buildUrls(path: string, query?: Record<string, any>): string[] {
+  const search = new URLSearchParams();
+  if (query) {
+    Object.entries(query).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        search.append(key, String(value));
+      }
+    });
+  }
+  const qs = search.toString() ? `?${search.toString()}` : '';
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const urls: string[] = [];
+
+  if (cleanBase) {
+    urls.push(`${cleanBase}${normalizedPath}${qs}`);
+    if (!cleanBase.endsWith('/api')) {
+      urls.push(`${cleanBase}/api${normalizedPath}${qs}`);
+    }
+  }
+  urls.push(`${normalizedPath}${qs}`);
+  urls.push(`/api${normalizedPath}${qs}`);
+  urls.push(`http://localhost:8000${normalizedPath}${qs}`);
+  urls.push(`http://localhost:8000/api${normalizedPath}${qs}`);
+
+  return Array.from(new Set(urls));
+}
+
+async function requestGet<T>(path: string, query?: Record<string, any>): Promise<T> {
+  const urls = buildUrls(path, query);
+  let lastError: unknown = null;
+
+  for (const url of urls) {
+    try {
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: getAuthHeaders(),
+      });
+      if (response.ok) {
+        return (await response.json()) as T;
+      }
+      lastError = new Error(`HTTP ${response.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Request failed');
+}
+
+function normalizeAuthorsPage(
+  data: any,
+  perPage = 10
+): { items: any[]; pages: number } {
+  const items: any[] = Array.isArray(data)
+    ? data
+    : Array.isArray(data?.items)
+    ? data.items
+    : Array.isArray(data?.results)
+    ? data.results
+    : Array.isArray(data?.data)
+    ? data.data
+    : [];
+
+  const total =
+    typeof data?.total === 'number'
+      ? data.total
+      : typeof data?.count === 'number'
+      ? data.count
+      : items.length;
+
+  const pages =
+    typeof data?.pages === 'number'
+      ? data.pages
+      : typeof data?.total_pages === 'number'
+      ? data.total_pages
+      : Math.max(1, Math.ceil(total / perPage));
+
+  return { items, pages };
+}
+
+function parseFiltersFromParams(params: URLSearchParams): AuthorFilters {
+  const sortByRaw = params.get('sort_by');
+  const sortOrderRaw = params.get('sort_order');
+
+  const sort_by: AuthorSortBy =
+    sortByRaw === 'full_name' || sortByRaw === 'birth_year'
+      ? sortByRaw
+      : 'id';
+
+  const sort_order: SortOrder = sortOrderRaw === 'desc' ? 'desc' : 'asc';
+
+  return {
+    search: params.get('search') ?? '',
+    birth_year_from: params.get('birth_year_from') ?? '',
+    birth_year_to: params.get('birth_year_to') ?? '',
+    sort_by,
+    sort_order,
+  };
+}
+
+export default function Authors() {
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const appliedFilters = useMemo(
+    () => parseFiltersFromParams(searchParams),
+    [searchParams]
+  );
+
+  const [formFilters, setFormFilters] = useState<AuthorFilters>(() =>
+    parseFiltersFromParams(searchParams)
+  );
+  const [searchInput, setSearchInput] = useState(appliedFilters.search);
+
+  const [authors, setAuthors] = useState<any[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const PAGE_SIZE = 10;
+  const debouncedSearch = useDebounce(searchInput, 500);
+
+  const updateParams = (patch: Partial<AuthorFilters>) => {
+    const next: AuthorFilters = { ...appliedFilters, ...patch };
+    const params = new URLSearchParams();
+
+    if (next.search) params.set('search', next.search);
+    if (next.birth_year_from) {
+      params.set('birth_year_from', next.birth_year_from);
+    }
+    if (next.birth_year_to) {
+      params.set('birth_year_to', next.birth_year_to);
+    }
+    if (next.sort_by) params.set('sort_by', next.sort_by);
+    if (next.sort_order) params.set('sort_order', next.sort_order);
+
+    setSearchParams(params, { replace: true });
+    setPage(1);
+  };
+
+  useEffect(() => {
+    if (debouncedSearch !== appliedFilters.search) {
+      updateParams({ search: debouncedSearch });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch]);
+
+  useEffect(() => {
+    setFormFilters(appliedFilters);
+    setSearchInput(appliedFilters.search);
+  }, [appliedFilters]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      setLoading(true);
+      setError(null);
+
+      try {
+        const raw = await requestGet<any>('/authors', {
+          page,
+          per_page: PAGE_SIZE,
+          size: PAGE_SIZE,
+          search: appliedFilters.search || undefined,
+          birth_year_from: appliedFilters.birth_year_from
+            ? Number(appliedFilters.birth_year_from)
+            : undefined,
+          birth_year_to: appliedFilters.birth_year_to
+            ? Number(appliedFilters.birth_year_to)
+            : undefined,
+          sort_by: appliedFilters.sort_by,
+          sort_order: appliedFilters.sort_order,
+        });
+
+        if (cancelled) return;
+
+        const normalized = normalizeAuthorsPage(raw, PAGE_SIZE);
+        setAuthors(normalized.items);
+        setTotalPages(normalized.pages);
+      } catch {
+        if (!cancelled) setError('Не удалось загрузить авторов');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [appliedFilters, page]);
+
+  const handleSubmit = (_e: FormEvent<HTMLFormElement>) => {
+    updateParams({
+      birth_year_from: formFilters.birth_year_from,
+      birth_year_to: formFilters.birth_year_to,
+      sort_by: formFilters.sort_by,
+      sort_order: formFilters.sort_order,
+    });
+  };
+
+  const handleReset = () => {
+    setSearchParams(new URLSearchParams(), { replace: true });
+    setFormFilters(DEFAULT_FILTERS);
+    setSearchInput('');
+    setPage(1);
+  };
+
+  const chips: FilterChip[] = useMemo(() => {
+    const result: FilterChip[] = [];
+
+    if (appliedFilters.search) {
+      result.push({
+        key: 'search',
+        label: `Поиск: ${appliedFilters.search}`,
+        onRemove: () => {
+          setSearchInput('');
+          updateParams({ search: '' });
+        },
+      });
+    }
+
+    if (appliedFilters.birth_year_from || appliedFilters.birth_year_to) {
+      result.push({
+        key: 'years',
+        label: `Год рождения: ${appliedFilters.birth_year_from || '…'} — ${
+          appliedFilters.birth_year_to || '…'
+        }`,
+        onRemove: () =>
+          updateParams({ birth_year_from: '', birth_year_to: '' }),
+      });
+    }
+
+    if (
+      appliedFilters.sort_by !== 'id' ||
+      appliedFilters.sort_order !== 'asc'
+    ) {
+      result.push({
+        key: 'sort',
+        label: `Сортировка: ${appliedFilters.sort_by} (${appliedFilters.sort_order})`,
+        onRemove: () => updateParams({ sort_by: 'id', sort_order: 'asc' }),
+      });
+    }
+
+    return result;
+  }, [appliedFilters]);
+
+  const handleSort = (field: AuthorSortBy) => {
+    const nextOrder: SortOrder =
+      appliedFilters.sort_by === field && appliedFilters.sort_order === 'asc'
+        ? 'desc'
+        : 'asc';
+    updateParams({ sort_by: field, sort_order: nextOrder });
+  };
+
+  return (
+    <div className="page">
+      <h1>Авторы</h1>
+
+      <FiltersPanel onSubmit={handleSubmit} onReset={handleReset}>
+        <input
+          type="text"
+          placeholder="Поиск по авторам..."
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+        />
+
+        <select
+          value={formFilters.sort_by}
+          onChange={(e) => {
+            const sort_by = e.target.value as AuthorSortBy;
+            setFormFilters((p) => ({ ...p, sort_by }));
+            updateParams({ sort_by });
+          }}
+        >
+          <option value="id">По умолчанию</option>
+          <option value="full_name">По имени</option>
+          <option value="birth_year">По году рождения</option>
+        </select>
+
+        <select
+          value={formFilters.sort_order}
+          onChange={(e) => {
+            const sort_order = e.target.value as SortOrder;
+            setFormFilters((p) => ({ ...p, sort_order }));
+            updateParams({ sort_order });
+          }}
+        >
+          <option value="asc">По возрастанию</option>
+          <option value="desc">По убыванию</option>
+        </select>
+
+        <input
+          type="number"
+          placeholder="Год рождения от"
+          value={formFilters.birth_year_from}
+          onChange={(e) => {
+            const birth_year_from = e.target.value;
+            setFormFilters((p) => ({ ...p, birth_year_from }));
+            updateParams({ birth_year_from });
+          }}
+        />
+
+        <input
+          type="number"
+          placeholder="Год рождения до"
+          value={formFilters.birth_year_to}
+          onChange={(e) => {
+            const birth_year_to = e.target.value;
+            setFormFilters((p) => ({ ...p, birth_year_to }));
+            updateParams({ birth_year_to });
+          }}
+        />
+      </FiltersPanel>
+
+      <ActiveFiltersChips chips={chips} />
+
+      {loading && <Loader />}
+
+      {!loading && error && <div className="error">{error}</div>}
+
+      {!loading && !error && authors.length === 0 && (
+        <div className="empty-state">Авторы не найдены</div>
+      )}
+
+      {!loading && !error && authors.length > 0 && (
+        <table className="table">
+          <thead>
+            <tr>
+              <th onClick={() => handleSort('full_name')}>Имя</th>
+              <th onClick={() => handleSort('birth_year')}>Год рождения</th>
+            </tr>
+          </thead>
+          <tbody>
+            {authors.map((a) => (
+              <tr key={a.id}>
+                <td>{a.full_name || a.name || '—'}</td>
+                <td>{a.birth_year ?? a.birth_date ?? '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {totalPages > 1 && (
+        <div className="pagination">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+          >
+            Назад
+          </button>
+          <span>
+            {page} / {totalPages}
+          </span>
+          <button
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+          >
+            Вперёд
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
