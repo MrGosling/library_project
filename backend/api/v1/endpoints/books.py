@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.api.pagination import paginate
 from backend.core.db import get_async_session
 from backend.core.exceptions import NotFoundError, ValidationError
-from backend.core.dependencies import get_current_user, require_role
+from backend.core.dependencies import require_role
 from backend.models.author import Author
 from backend.models.book import Book, book_category, book_genre
 from backend.models.user import UserRole
@@ -57,7 +57,6 @@ async def create_book(
     '',
     response_model=Page[BookRead] | list[BookRead],
     summary='Список книг',
-    dependencies=[Depends(get_current_user)],
 )
 async def get_books(
     search: str | None = Query(
@@ -196,7 +195,6 @@ async def get_books(
     '/{book_id}',
     response_model=BookRead,
     summary='Получить книгу по ID',
-    dependencies=[Depends(get_current_user)],
 )
 async def get_book(
     book_id: int,
