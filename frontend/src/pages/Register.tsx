@@ -3,10 +3,11 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import Message from '../components/Message.js';
-import { register } from '../services/auth.js';
+import { useAuth } from '../context/AuthContext.js';
 import { getErrorMessage } from '../utils/error.js';
 
 function Register() {
+  const { register } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({
     username: '',

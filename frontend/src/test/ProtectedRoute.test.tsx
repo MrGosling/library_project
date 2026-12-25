@@ -11,6 +11,7 @@ test('авторизованный пользователь видит стра�
     isAuthenticated: true,
     userId: 1,
     login: vi.fn(),
+    register: vi.fn(),
     logout: vi.fn(),
   };
 
@@ -40,6 +41,7 @@ test('неавторизованный пользователь перенапр
     isAuthenticated: false,
     userId: null,
     login: vi.fn(),
+    register: vi.fn(),
     logout: vi.fn(),
   };
 
