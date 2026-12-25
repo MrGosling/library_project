@@ -4,7 +4,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.db import get_async_session
 from backend.core.exceptions import ConflictError, NotFoundError
+from backend.core.dependencies import require_role
 from backend.models.genre import Genre
+from backend.models.user import UserRole
 from backend.schemas.genre import GenreCreate, GenreRead
 
 router = APIRouter()
@@ -55,6 +57,7 @@ async def get_genre(
     status_code=status.HTTP_201_CREATED,
     summary='Создать жанр',
     description='Создаёт новый жанр. Имя должно быть уникальным.',
+    dependencies=[Depends(require_role(UserRole.ADMIN))],
 )
 async def create_genre(
     data: GenreCreate,
@@ -78,6 +81,7 @@ async def create_genre(
     status_code=status.HTTP_204_NO_CONTENT,
     summary='Удалить жанр',
     description='Удаляет жанр по ID.',
+    dependencies=[Depends(require_role(UserRole.ADMIN))],
 )
 async def delete_genre(
     genre_id: int,

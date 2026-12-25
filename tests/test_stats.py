@@ -6,10 +6,12 @@ import pytest_asyncio
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
+from conftest import library_admin
 
 import backend.models  # noqa: F401 — регистрируем все модели в Base.metadata
 from backend.api.v1.endpoints.stats import router as stats_router
 from backend.core.db import Base, get_async_session
+from backend.core.dependencies import get_current_user
 from backend.models.author import Author
 from backend.models.book import Book
 from backend.models.favorite import Favorite
@@ -75,6 +77,7 @@ async def make_client(with_data: bool) -> AsyncIterator[httpx.AsyncClient]:
             await seed(session)
 
     app = FastAPI()
+    app.dependency_overrides[get_current_user] = library_admin
     app.include_router(stats_router, prefix='/api/v1/stats')
 
     async def override_get_async_session():

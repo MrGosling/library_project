@@ -1,10 +1,12 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, status, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.db import get_async_session
 from backend.core.exceptions import NotFoundError
+from backend.core.dependencies import get_current_user
 from backend.models.review import Review
+from backend.models.user import User, UserRole
 from backend.schemas.review import ReviewCreate, ReviewRead
 
 router = APIRouter()
@@ -29,8 +31,8 @@ async def get_review(review_id: int, session: AsyncSession = Depends(get_async_s
 
 
 @router.post('/', response_model=ReviewRead, status_code=status.HTTP_201_CREATED, summary='Создать отзыв')
-async def create_review(data: ReviewCreate, session: AsyncSession = Depends(get_async_session)) -> ReviewRead:
-    review = Review(**data.model_dump())
+async def create_review(data: ReviewCreate, current_user: User = Depends(get_current_user), session: AsyncSession = Depends(get_async_session)) -> ReviewRead:
+    review = Review(**data.model_dump(), user_id=current_user.id)
     session.add(review)
     await session.commit()
     await session.refresh(review)
@@ -38,7 +40,14 @@ async def create_review(data: ReviewCreate, session: AsyncSession = Depends(get_
 
 
 @router.delete('/{review_id}', status_code=status.HTTP_204_NO_CONTENT, summary='Удалить отзыв')
-async def delete_review(review_id: int, session: AsyncSession = Depends(get_async_session)) -> None:
+async def delete_review(review_id: int, current_user: User = Depends(get_current_user), session: AsyncSession = Depends(get_async_session)) -> None:
     review = await get_review_or_404(review_id, session)
+    if (
+        review.user_id != current_user.id
+        and current_user.role != UserRole.ADMIN
+    ):
+        raise HTTPException(
+            status_code=403, detail='Cannot delete another user review'
+        )
     await session.delete(review)
     await session.commit()

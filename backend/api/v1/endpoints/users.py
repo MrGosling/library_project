@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.db import get_async_session
 from backend.core.security import hash_password, verify_password
 from backend.core.exceptions import ConflictError, UnauthorizedError
-from backend.models.user import User
+from backend.core.dependencies import get_current_user
+from backend.models.user import User, UserRole
 from backend.schemas.user import (
     UserCreate,
     UserLogin,
@@ -46,7 +47,7 @@ async def register(
         first_name=user_in.first_name,
         last_name=user_in.last_name,
         password=hash_password(user_in.password),
-        role='reader',
+        role=UserRole.READER,
         is_active=True,
         is_superuser=False,
     )
@@ -77,8 +78,13 @@ async def login(
 )
 async def change_password(
     data: ChangePassword,
+    current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> User:
+    if data.username != current_user.username:
+        raise HTTPException(
+            status_code=403, detail='Cannot change another user password'
+        )
     result = await session.execute(
         select(User).where(User.username == data.username)
     )
@@ -96,11 +102,18 @@ async def change_password(
 )
 async def refresh_token(
     data: RefreshToken,
+    current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> TokenResponse:
     if not data.token.startswith('token_'):
         raise UnauthorizedError('Invalid token')
     user_id = data.token.replace('token_', '')
+    if not user_id.isascii() or not user_id.isdigit():
+        raise UnauthorizedError('Invalid token')
+    if int(user_id) != current_user.id:
+        raise HTTPException(
+            status_code=403, detail='Cannot refresh for another user'
+        )
     user = await session.get(User, int(user_id))
     if user is None:
         raise UnauthorizedError('Invalid token')
