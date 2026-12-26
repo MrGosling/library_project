@@ -12,6 +12,7 @@ test('на странице есть поля логин и пароль', () =>
     isAuthenticated: false,
     userId: null,
     login: vi.fn(),
+    register: vi.fn(),
     logout: vi.fn(),
   };
 
@@ -37,6 +38,7 @@ test('при отправке формы вызывается login', async () =
     isAuthenticated: false,
     userId: null,
     login: loginFn,
+    register: vi.fn(),
     logout: vi.fn(),
   };
 
@@ -66,6 +68,7 @@ test('при неверном логине показывается ошибка
     isAuthenticated: false,
     userId: null,
     login: loginFn,
+    register: vi.fn(),
     logout: vi.fn(),
   };
 

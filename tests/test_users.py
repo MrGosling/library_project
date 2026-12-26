@@ -7,8 +7,9 @@ from fastapi.testclient import TestClient
 from backend.api.v1.endpoints.users import router as users_router
 from backend.core.db import get_async_session
 from backend.core.exceptions import register_exception_handlers
-from backend.core.security import hash_password
-from backend.models.user import User
+from backend.core.security import hash_password, verify_password
+from backend.core.dependencies import get_current_user
+from backend.models.user import User, UserRole
 
 
 class FakeScalarResult:
@@ -88,6 +89,7 @@ def fake_session() -> FakeUserSession:
 @pytest.fixture
 def client(fake_session: FakeUserSession) -> TestClient:
     app = FastAPI()
+    app.dependency_overrides[get_current_user] = lambda: fake_session.users[0]
     register_exception_handlers(app)
     app.include_router(users_router, prefix='/api/v1/users')
 
@@ -108,6 +110,12 @@ def test_register_creates_user(client: TestClient, fake_session: FakeUserSession
     assert response.json()['username'] == 'newuser'
     assert response.json()['role'] == 'reader'
     assert len(fake_session.users) == 2
+    assert 'password' not in response.json()
+    assert 'password_hash' not in response.json()
+    created_user = fake_session.users[-1]
+    assert created_user.role is UserRole.READER
+    assert created_user.password != 'password123'
+    assert verify_password('password123', created_user.password)
 
 
 def test_register_fails_on_duplicate_username(client: TestClient) -> None:

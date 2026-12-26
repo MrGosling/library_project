@@ -31,7 +31,7 @@ test('таблица отображает переданные строки', ()
 
 test.each(['/books/new', '/books/1/edit'])('защищённая форма %s требует входа', (path) => {
   render(<MemoryRouter initialEntries={[path]}>
-    <AuthContext.Provider value={{ token: null, userId: null, isAuthenticated: false, login: vi.fn(), logout: vi.fn() }}>
+    <AuthContext.Provider value={{ token: null, userId: null, isAuthenticated: false, login: vi.fn(), register: vi.fn(), logout: vi.fn() }}>
       <App />
     </AuthContext.Provider>
   </MemoryRouter>);

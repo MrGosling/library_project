@@ -7,8 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.api.pagination import paginate
 from backend.core.db import get_async_session
 from backend.core.exceptions import NotFoundError, ValidationError
+from backend.core.dependencies import require_role
 from backend.models.author import Author
 from backend.models.book import Book, book_category, book_genre
+from backend.models.user import UserRole
 from backend.schemas.book import BookCreate, BookRead, BookUpdate
 from backend.schemas.pagination import Page
 
@@ -35,6 +37,7 @@ async def check_author_exists(author_id: int, session: AsyncSession) -> Author:
     response_model=BookRead,
     status_code=status.HTTP_201_CREATED,
     summary='Создать книгу',
+    dependencies=[Depends(require_role(UserRole.ADMIN))],
 )
 async def create_book(
     book_data: BookCreate,
@@ -206,6 +209,7 @@ async def get_book(
     '/{book_id}',
     response_model=BookRead,
     summary='Полностью обновить книгу',
+    dependencies=[Depends(require_role(UserRole.ADMIN))],
 )
 async def replace_book(
     book_id: int,
@@ -229,6 +233,7 @@ async def replace_book(
     '/{book_id}',
     response_model=BookRead,
     summary='Частично обновить книгу',
+    dependencies=[Depends(require_role(UserRole.ADMIN))],
 )
 async def update_book(
     book_id: int,
@@ -255,6 +260,7 @@ async def update_book(
     '/{book_id}',
     status_code=status.HTTP_204_NO_CONTENT,
     summary='Удалить книгу',
+    dependencies=[Depends(require_role(UserRole.ADMIN))],
 )
 async def delete_book(
     book_id: int,

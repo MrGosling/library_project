@@ -27,6 +27,7 @@ function renderBooks(isAuthenticated = false) {
                     userId: null,
                     isAuthenticated,
                     login: vi.fn(),
+                    register: vi.fn(),
                     logout: vi.fn(),
                 }}
             >
