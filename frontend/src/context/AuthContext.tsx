@@ -10,7 +10,7 @@ import {
 
 import { AUTH_LOGOUT_EVENT, TOKEN_KEY } from '../api';
 import * as authService from '../services/auth';
-import type { LoginCredentials, TokenResponse } from '../types';
+import type { LoginCredentials, RegisterPayload, TokenResponse, User } from '../types';
 
 // Типизируем объект, который будет лежать в контексте
 export interface AuthContextType {
@@ -18,6 +18,7 @@ export interface AuthContextType {
   userId: number | null;
   isAuthenticated: boolean;
   login: (credentials: LoginCredentials) => Promise<TokenResponse>;
+  register: (payload: RegisterPayload) => Promise<User>;
   logout: () => void;
 }
 
@@ -73,6 +74,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       userId: parseUserId(token),
       isAuthenticated: Boolean(token),
       login,
+      register: authService.register,
       logout,
     }),
     [token, login, logout]
