@@ -1,15 +1,17 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.api.v1.endpoints.users import register
+from backend.api.v1.endpoints.users import register, login as login_by_username
 from backend.core.config import settings
 from backend.core.db import get_async_session
 from backend.core.dependencies import get_current_user
 from backend.core.security import create_access_token, verify_password
 from backend.models.user import User
 from backend.schemas.auth import AuthLogin, AuthLoginResponse
-from backend.schemas.user import UserRead
+from backend.schemas.user import UserRead,TokenResponse, UserLogin
+from backend.core.exceptions import ForbiddenError, ServiceUnavailableError, UnauthorizedError
 
 router = APIRouter()
 
@@ -28,21 +30,11 @@ async def login(
     result = await session.execute(select(User).where(User.email == data.email))
     user = result.scalar_one_or_none()
     if user is None or not verify_password(data.password, user.password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail='Incorrect email or password',
-            headers={'WWW-Authenticate': 'Bearer'},
-        )
+        raise UnauthorizedError('Incorrect email or password')
     if not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail='Account is disabled',
-        )
+        raise ForbiddenError('Account is disabled')
     if not settings.secret_key:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail='Authentication is not configured',
-        )
+        raise ServiceUnavailableError('Authentication is not configured')
 
     token = create_access_token(data={
         'sub': user.email,
@@ -50,6 +42,25 @@ async def login(
     })
     return AuthLoginResponse(
         access_token=token, user=UserRead.model_validate(user),
+    )
+
+
+@router.post(
+    '/token',
+    response_model=TokenResponse,
+    summary='OAuth2-вход по логину и паролю (Swagger Authorize)',
+)
+async def issue_oauth2_token(
+    form_data: OAuth2PasswordRequestForm = Depends(),
+    session: AsyncSession = Depends(get_async_session),
+) -> TokenResponse:
+    """Принимает OAuth2-форму с общей проверкой входа по username."""
+    return await login_by_username(
+        user_in=UserLogin(
+            username=form_data.username,
+            password=form_data.password,
+        ),
+        session=session,
     )
 
 

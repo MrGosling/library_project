@@ -10,6 +10,7 @@ from backend.core.config import settings
 from backend.core.db import get_async_session
 from backend.core.dependencies import get_current_user, require_role
 from backend.core.security import create_access_token
+from backend.core.exceptions import register_exception_handlers
 from backend.models.user import User, UserRole
 
 
@@ -30,6 +31,7 @@ def auth_context(monkeypatch):
         yield session
 
     app = FastAPI()
+    register_exception_handlers(app)
     app.dependency_overrides[get_async_session] = override_session
 
     @app.get('/profile')

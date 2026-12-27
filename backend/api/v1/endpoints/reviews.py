@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends, status, HTTPException
+from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.db import get_async_session
-from backend.core.exceptions import NotFoundError
+from backend.core.exceptions import NotFoundError, ForbiddenError
 from backend.core.dependencies import get_current_user
 from backend.models.review import Review
 from backend.models.user import User, UserRole
@@ -46,8 +46,6 @@ async def delete_review(review_id: int, current_user: User = Depends(get_current
         review.user_id != current_user.id
         and current_user.role != UserRole.ADMIN
     ):
-        raise HTTPException(
-            status_code=403, detail='Cannot delete another user review'
-        )
+        raise ForbiddenError('Cannot delete another user review')
     await session.delete(review)
     await session.commit()

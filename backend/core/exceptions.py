@@ -5,9 +5,10 @@ from fastapi.responses import JSONResponse
 class AppError(Exception):
     status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
 
-    def __init__(self, detail: str):
+    def __init__(self, detail: str, headers: dict[str, str] | None = None):
         super().__init__(detail)
         self.detail = detail
+        self.headers = headers
 
 
 class NotFoundError(AppError):
@@ -25,6 +26,13 @@ class ValidationError(AppError):
 class UnauthorizedError(AppError):
     status_code = status.HTTP_401_UNAUTHORIZED
 
+    def __init__(self, detail: str):
+        super().__init__(detail, headers={'WWW-Authenticate': 'Bearer'})
+
+
+class ForbiddenError(AppError):
+    status_code = status.HTTP_403_FORBIDDEN
+
 
 class ServiceUnavailableError(AppError):
     status_code = status.HTTP_503_SERVICE_UNAVAILABLE
@@ -38,6 +46,7 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status_code,
         content={'detail': exc.detail},
+        headers=exc.headers,
     )
 
 

@@ -62,3 +62,15 @@ def test_create_access_token_requires_secret(monkeypatch):
     monkeypatch.setattr(settings, 'secret_key', None)
     with pytest.raises(ValueError, match='SECRET_KEY'):
         create_access_token({'sub': '1'})
+
+
+def test_env_example_does_not_include_jwt_secret():
+    from pathlib import Path
+
+    example = Path(__file__).resolve().parents[1] / '.env.example'
+    values = [
+        line.split('=', 1)[1].strip()
+        for line in example.read_text().splitlines()
+        if line.startswith('SECRET_KEY=')
+    ]
+    assert values == ['']

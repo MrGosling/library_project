@@ -3,12 +3,14 @@ from datetime import datetime, timezone
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from jose import jwt
 
 from backend.api.v1.endpoints.users import router as users_router
 from backend.core.db import get_async_session
 from backend.core.exceptions import register_exception_handlers
-from backend.core.security import hash_password, verify_password
+from backend.core.security import hash_password, verify_password, create_access_token
 from backend.core.dependencies import get_current_user
+from backend.core.config import settings
 from backend.models.user import User, UserRole
 
 
@@ -87,7 +89,8 @@ def fake_session() -> FakeUserSession:
 
 
 @pytest.fixture
-def client(fake_session: FakeUserSession) -> TestClient:
+def client(fake_session: FakeUserSession, monkeypatch) -> TestClient:
+    monkeypatch.setattr(settings, 'secret_key', 'test-only-secret-' * 4)
     app = FastAPI()
     app.dependency_overrides[get_current_user] = lambda: fake_session.users[0]
     register_exception_handlers(app)
@@ -145,7 +148,13 @@ def test_login_returns_token(client: TestClient) -> None:
     )
 
     assert response.status_code == 200
-    assert response.json()['access_token'] == 'token_1'
+    claims = jwt.decode(
+        response.json()['access_token'],
+        settings.secret_key,
+        algorithms=['HS256'],
+    )
+    assert claims['sub'] == 'existing@example.com'
+    assert 'exp' in claims
     assert response.json()['token_type'] == 'bearer'
 
 
@@ -192,10 +201,16 @@ def test_change_password_fails_with_wrong_old_password(client: TestClient) -> No
 
 
 def test_refresh_token_returns_token(client: TestClient) -> None:
-    response = client.post('/api/v1/users/refresh-token', json={'token': 'token_1'})
+    response = client.post('/api/v1/users/refresh-token', json={'token': create_access_token({'sub': 'existing@example.com'})})
 
     assert response.status_code == 200
-    assert response.json()['access_token'] == 'token_1'
+    claims = jwt.decode(
+        response.json()['access_token'],
+        settings.secret_key,
+        algorithms=['HS256'],
+    )
+    assert claims['sub'] == 'existing@example.com'
+    assert 'exp' in claims
 
 
 def test_refresh_token_fails_with_invalid_token(client: TestClient) -> None:

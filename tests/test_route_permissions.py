@@ -81,6 +81,7 @@ def auth(user_id):
 
 
 ADMIN_ROUTES = [
+    ('GET', '/admin/users'),
     ('POST', '/books'),
     ('PUT', '/books/1'),
     ('PATCH', '/books/1'),
@@ -97,8 +98,6 @@ ADMIN_ROUTES = [
     ('GET', '/stats/top-books'),
 ]
 PRIVATE_ROUTES = [
-    ('GET', '/books'),
-    ('GET', '/books/1'),
     ('GET', '/favorites/'),
     ('GET', '/favorites/1'),
     ('POST', '/favorites/'),
@@ -136,6 +135,8 @@ async def test_admin_routes_reject_reader(access_client, method, path):
 @pytest.mark.parametrize(
     'path',
     [
+        '/books',
+        '/books/1',
         '/authors',
         '/authors/1',
         '/categories/',
@@ -262,7 +263,7 @@ async def test_admin_can_manage_catalog_and_read_stats(access_client):
     assert stats.status_code == 200
 
 
-@pytest.mark.parametrize('path', ['/books', '/stats/', '/favorites/'])
+@pytest.mark.parametrize('path', ['/admin/users', '/stats/', '/favorites/'])
 async def test_disabled_admin_has_no_access(access_client, path):
     client, _ = access_client
     response = await client.get('/api/v1' + path, headers=auth(4))
@@ -280,13 +281,15 @@ async def test_disabled_admin_has_no_access(access_client, path):
                 'new_password': 'new',
             },
         ),
-        ('/users/refresh-token', {'token': 'token_2'}),
+        ('/users/refresh-token', {'token': 'other-user-jwt'}),
     ],
 )
 async def test_legacy_user_actions_cannot_target_other_user(
     access_client, path, data
 ):
     client, _ = access_client
+    if path == '/users/refresh-token':
+        data = {'token': create_access_token({'sub': 'user2@example.com'})}
     response = await client.post('/api/v1' + path, json=data, headers=auth(1))
     assert response.status_code == 403
 
@@ -386,3 +389,73 @@ async def test_supplied_user_id_does_not_write_records(
         assert (
             len((await session.execute(select(Review))).scalars().all()) == 1
         )
+
+
+async def test_admin_users_list_has_no_passwords(access_client):
+    client, _ = access_client
+    response = await client.get('/api/v1/admin/users', headers=auth(3))
+    assert response.status_code == 200
+    data = response.json()
+    assert isinstance(data, list)
+    assert [user['id'] for user in data] == [1, 2, 3, 4]
+    for user in data:
+        assert 'password' not in user
+        assert 'password_hash' not in user
+        assert user['email'] == f'user{user["id"]}@example.com'
+
+
+async def test_admin_users_schema_has_no_pagination(access_client):
+    client, _ = access_client
+    schema = (await client.get('/openapi.json')).json()
+    operation = schema['paths']['/api/v1/admin/users']['get']
+    assert operation.get('parameters', []) == []
+    response_schema = operation['responses']['200']['content'][
+        'application/json'
+    ]['schema']
+    assert response_schema['type'] == 'array'
+
+
+async def test_admin_users_list_with_only_admin(access_client):
+    from sqlalchemy import delete
+
+    client, sessions = access_client
+    async with sessions() as session:
+        await session.execute(delete(Favorite))
+        await session.execute(delete(Review))
+        await session.execute(delete(User).where(User.id != 3))
+        await session.commit()
+    response = await client.get(
+        '/api/v1/admin/users',
+        headers=auth(3),
+    )
+    assert response.status_code == 200
+    assert [user['id'] for user in response.json()] == [3]
+
+
+async def test_guest_catalog_includes_description_and_filters(access_client):
+    client, sessions = access_client
+    async with sessions() as session:
+        book = await session.get(Book, 1)
+        book.description = 'Public book description'
+        await session.commit()
+    listing = await client.get('/api/v1/books?search=Public&per_page=1')
+    assert listing.status_code == 200
+    assert listing.json()['total'] == 1
+    assert (
+        listing.json()['items'][0]['description'] == 'Public book description'
+    )
+    card = await client.get('/api/v1/books/1')
+    assert card.status_code == 200
+    assert card.json()['description'] == 'Public book description'
+    missing = await client.get('/api/v1/books/999')
+    assert missing.status_code == 404
+
+
+@pytest.mark.parametrize('path', ['/books', '/books/1'])
+async def test_public_catalog_does_not_require_active_account(
+    access_client, path
+):
+    client, _ = access_client
+    # Публичный каталог не проверяет учётную запись даже при переданном JWT.
+    response = await client.get('/api/v1' + path, headers=auth(4))
+    assert response.status_code == 200
