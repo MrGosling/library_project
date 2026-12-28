@@ -1,4 +1,6 @@
-from sqlalchemy import select
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import select, update
 from sqlalchemy.orm import selectinload
 from backend.core.db import AsyncSessionLocal
 from backend.models.author import Author
@@ -6,6 +8,7 @@ from backend.models.category import Category
 from backend.models.genre import Genre
 from backend.models.book import Book
 from backend.models.favorite import Favorite, ReadingStatus
+from backend.models.reading_history import ReadingHistory
 from backend.models.review import Review
 from backend.models.user import User
 
@@ -61,6 +64,36 @@ async def create_initial_authors() -> None:
             'full_name': 'Рэй Брэдбери',
             'birth_year': 1920,
             'bio': 'Американский писатель, известный по роману «451 градус по Фаренгейту».',
+        },
+        {
+            'full_name': 'Евгений Водолазкин',
+            'birth_year': 1964,
+            'bio': 'Российский писатель и литературовед.',
+        },
+        {
+            'full_name': 'Людмила Улицкая',
+            'birth_year': 1943,
+            'bio': 'Российская писательница и сценарист.',
+        },
+        {
+            'full_name': 'Гузель Яхина',
+            'birth_year': 1977,
+            'bio': 'Российская писательница.',
+        },
+        {
+            'full_name': 'Стивен Хокинг',
+            'birth_year': 1942,
+            'bio': 'Английский физик-теоретик и популяризатор науки.',
+        },
+        {
+            'full_name': 'Ричард Докинз',
+            'birth_year': 1941,
+            'bio': 'Английский этолог и популяризатор науки.',
+        },
+        {
+            'full_name': 'Карл Саган',
+            'birth_year': 1934,
+            'bio': 'Американский астроном и популяризатор науки.',
         },
     ]
 
@@ -218,6 +251,54 @@ async def create_initial_books() -> None:
                 'genre_names': ['Роман', 'Фантастика', 'Антиутопия'],
                 'category_names': ['Художественная литература'],
             },
+            {
+                'title': 'Лавр',
+                'pub_year': 2012,
+                'author_name': 'Евгений Водолазкин',
+                'description': 'Роман Евгения Водолазкина.',
+                'genre_names': ['Роман'],
+                'category_names': ['Современная проза'],
+            },
+            {
+                'title': 'Казус Кукоцкого',
+                'pub_year': 2001,
+                'author_name': 'Людмила Улицкая',
+                'description': 'Роман Людмилы Улицкой.',
+                'genre_names': ['Роман'],
+                'category_names': ['Современная проза'],
+            },
+            {
+                'title': 'Зулейха открывает глаза',
+                'pub_year': 2015,
+                'author_name': 'Гузель Яхина',
+                'description': 'Роман Гузель Яхиной.',
+                'genre_names': ['Роман', 'Драма'],
+                'category_names': ['Современная проза'],
+            },
+            {
+                'title': 'Краткая история времени',
+                'pub_year': 1988,
+                'author_name': 'Стивен Хокинг',
+                'description': 'Научно-популярная книга Стивена Хокинга.',
+                'genre_names': [],
+                'category_names': ['Научно-популярная'],
+            },
+            {
+                'title': 'Эгоистичный ген',
+                'pub_year': 1976,
+                'author_name': 'Ричард Докинз',
+                'description': 'Научно-популярная книга Ричарда Докинза.',
+                'genre_names': [],
+                'category_names': ['Научно-популярная'],
+            },
+            {
+                'title': 'Космос',
+                'pub_year': 1980,
+                'author_name': 'Карл Саган',
+                'description': 'Научно-популярная книга Карла Сагана.',
+                'genre_names': [],
+                'category_names': ['Научно-популярная'],
+            },
         ]
 
         for book_info in books_data:
@@ -367,6 +448,81 @@ async def create_initial_favorites() -> None:
             'username': 'reader6',
             'is_read': True,
         },
+        {
+            'title': 'Лавр',
+            'username': 'user',
+            'is_read': True,
+        },
+        {
+            'title': 'Лавр',
+            'username': 'reader1',
+            'is_read': True,
+        },
+        {
+            'title': 'Лавр',
+            'username': 'reader3',
+            'is_read': True,
+        },
+        {
+            'title': 'Лавр',
+            'username': 'reader4',
+            'is_read': True,
+        },
+        {
+            'title': 'Казус Кукоцкого',
+            'username': 'reader2',
+            'is_read': True,
+        },
+        {
+            'title': 'Казус Кукоцкого',
+            'username': 'reader5',
+            'is_read': True,
+        },
+        {
+            'title': 'Зулейха открывает глаза',
+            'username': 'reader1',
+            'is_read': True,
+        },
+        {
+            'title': 'Зулейха открывает глаза',
+            'username': 'reader6',
+            'is_read': True,
+        },
+        {
+            'title': 'Краткая история времени',
+            'username': 'user',
+            'is_read': True,
+        },
+        {
+            'title': 'Краткая история времени',
+            'username': 'reader2',
+            'is_read': True,
+        },
+        {
+            'title': 'Краткая история времени',
+            'username': 'reader3',
+            'is_read': True,
+        },
+        {
+            'title': 'Краткая история времени',
+            'username': 'reader4',
+            'is_read': True,
+        },
+        {
+            'title': 'Эгоистичный ген',
+            'username': 'reader1',
+            'is_read': True,
+        },
+        {
+            'title': 'Эгоистичный ген',
+            'username': 'reader5',
+            'is_read': True,
+        },
+        {
+            'title': 'Космос',
+            'username': 'reader4',
+            'is_read': True,
+        },
     ]
 
     async with AsyncSessionLocal() as session:
@@ -400,6 +556,192 @@ async def create_initial_favorites() -> None:
                         ),
                     )
                 )
+        await session.commit()
+
+
+async def create_initial_reading_history() -> None:
+    history_data = [
+        {
+            'title': '1984',
+            'username': 'user',
+            'days_ago': 1,
+        },
+        {
+            'title': '1984',
+            'username': 'reader1',
+            'days_ago': 9,
+        },
+        {
+            'title': '1984',
+            'username': 'reader2',
+            'days_ago': 33,
+        },
+        {
+            'title': '1984',
+            'username': 'reader4',
+            'days_ago': 3,
+        },
+        {
+            'title': 'Мастер и Маргарита',
+            'username': 'user',
+            'days_ago': 16,
+        },
+        {
+            'title': 'Мастер и Маргарита',
+            'username': 'reader2',
+            'days_ago': 55,
+        },
+        {
+            'title': 'Мастер и Маргарита',
+            'username': 'reader3',
+            'days_ago': 6,
+        },
+        {
+            'title': 'Война и мир',
+            'username': 'reader1',
+            'days_ago': 25,
+        },
+        {
+            'title': 'Война и мир',
+            'username': 'reader5',
+            'days_ago': 2,
+        },
+        {
+            'title': '451 градус по Фаренгейту',
+            'username': 'reader2',
+            'days_ago': 12,
+        },
+        {
+            'title': '451 градус по Фаренгейту',
+            'username': 'reader4',
+            'days_ago': 41,
+        },
+        {
+            'title': 'Преступление и наказание',
+            'username': 'reader5',
+            'days_ago': 5,
+        },
+        {
+            'title': 'Сто лет одиночества',
+            'username': 'reader6',
+            'days_ago': 4,
+        },
+        {
+            'title': 'Лавр',
+            'username': 'user',
+            'days_ago': 8,
+        },
+        {
+            'title': 'Лавр',
+            'username': 'reader1',
+            'days_ago': 14,
+        },
+        {
+            'title': 'Лавр',
+            'username': 'reader3',
+            'days_ago': 10,
+        },
+        {
+            'title': 'Лавр',
+            'username': 'reader4',
+            'days_ago': 22,
+        },
+        {
+            'title': 'Казус Кукоцкого',
+            'username': 'reader2',
+            'days_ago': 28,
+        },
+        {
+            'title': 'Казус Кукоцкого',
+            'username': 'reader5',
+            'days_ago': 11,
+        },
+        {
+            'title': 'Зулейха открывает глаза',
+            'username': 'reader1',
+            'days_ago': 36,
+        },
+        {
+            'title': 'Зулейха открывает глаза',
+            'username': 'reader6',
+            'days_ago': 1,
+        },
+        {
+            'title': 'Краткая история времени',
+            'username': 'user',
+            'days_ago': 30,
+        },
+        {
+            'title': 'Краткая история времени',
+            'username': 'reader2',
+            'days_ago': 5,
+        },
+        {
+            'title': 'Краткая история времени',
+            'username': 'reader3',
+            'days_ago': 3,
+        },
+        {
+            'title': 'Краткая история времени',
+            'username': 'reader4',
+            'days_ago': 18,
+        },
+        {
+            'title': 'Эгоистичный ген',
+            'username': 'reader1',
+            'days_ago': 48,
+        },
+        {
+            'title': 'Эгоистичный ген',
+            'username': 'reader5',
+            'days_ago': 15,
+        },
+        {
+            'title': 'Космос',
+            'username': 'reader4',
+            'days_ago': 52,
+        },
+    ]
+    now = datetime.now(timezone.utc)
+
+    async with AsyncSessionLocal() as session:
+        for history_info in history_data:
+            result = await session.execute(
+                select(Favorite)
+                .join(Favorite.user)
+                .join(Favorite.book)
+                .where(
+                    User.username == history_info['username'],
+                    Book.title == history_info['title'],
+                    Favorite.status == ReadingStatus.READ,
+                )
+                .with_for_update(of=Favorite)
+            )
+            favorite = result.scalars().first()
+            if favorite is None:
+                continue
+            result = await session.execute(
+                select(ReadingHistory.id).where(
+                    ReadingHistory.favorite_id == favorite.id
+                )
+            )
+            if result.first():
+                continue
+            session.add(
+                ReadingHistory(
+                    favorite_id=favorite.id,
+                    user_id=favorite.user_id,
+                    book_id=favorite.book_id,
+                    from_status=ReadingStatus.WANT,
+                    to_status=ReadingStatus.READ,
+                    changed_at=now - timedelta(days=history_info['days_ago']),
+                )
+            )
+            await session.execute(
+                update(Book)
+                .where(Book.id == favorite.book_id)
+                .values(read_count=Book.read_count + 1)
+            )
         await session.commit()
 
 
@@ -465,6 +807,42 @@ async def create_initial_reviews() -> None:
             'rating': 3,
             'text': 'Запуталась в именах.',
         },
+        {
+            'title': 'Лавр',
+            'username': 'reader1',
+            'rating': 5,
+            'text': 'Необычный язык, очень понравилось.',
+        },
+        {
+            'title': 'Казус Кукоцкого',
+            'username': 'reader2',
+            'rating': 4,
+            'text': 'Сильная семейная история.',
+        },
+        {
+            'title': 'Зулейха открывает глаза',
+            'username': 'reader6',
+            'rating': 5,
+            'text': 'Прочитала за два вечера.',
+        },
+        {
+            'title': 'Краткая история времени',
+            'username': 'reader4',
+            'rating': 5,
+            'text': 'Сложное объяснено просто.',
+        },
+        {
+            'title': 'Эгоистичный ген',
+            'username': 'reader5',
+            'rating': 4,
+            'text': 'Интересно, но местами сложно.',
+        },
+        {
+            'title': 'Космос',
+            'username': 'reader4',
+            'rating': 4,
+            'text': 'Захотелось узнать об астрономии больше.',
+        },
     ]
 
     async with AsyncSessionLocal() as session:
@@ -502,4 +880,5 @@ async def create_initial_data() -> None:
     await create_initial_genres()
     await create_initial_books()
     await create_initial_favorites()
+    await create_initial_reading_history()
     await create_initial_reviews()
