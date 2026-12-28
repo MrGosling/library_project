@@ -12,7 +12,7 @@ function Login() {
   const location = useLocation();
   const from = location.state?.from?.pathname || '/books';
 
-  const [form, setForm] = useState({ username: '', password: '' });
+  const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -29,7 +29,7 @@ function Login() {
       await login(form);
       navigate(from, { replace: true });
     } catch (err) {
-      setError(getErrorMessage(err, 'Неверный логин или пароль'));
+      setError(getErrorMessage(err, 'Неверный email или пароль'));
     } finally {
       setLoading(false);
     }
@@ -42,10 +42,11 @@ function Login() {
         <Message type="error">{error}</Message>
         <form onSubmit={handleSubmit} className="form">
           <label className="form__field">
-            <span>Логин</span>
+            <span>Email</span>
             <input
-              name="username"
-              value={form.username}
+              name="email"
+              type="email"
+              value={form.email}
               onChange={handleChange}
               autoComplete="username"
               required

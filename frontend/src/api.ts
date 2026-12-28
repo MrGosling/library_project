@@ -31,7 +31,15 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 api.interceptors.response.use(
   (response: AxiosResponse) => response,
   (error: unknown) => {
-    if (axios.isAxiosError(error) && error.response?.status === 401) {
+    // Запоздалый 401 старой сессии не должен завершать новую.
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 401 &&
+      token &&
+      error.config?.headers.Authorization === `Bearer ${token}` &&
+      error.config?.url !== '/auth/login'
+    ) {
       localStorage.removeItem(TOKEN_KEY);
       // Уведомляем AuthContext, чтобы он сбросил состояние авторизации.
       window.dispatchEvent(new Event(AUTH_LOGOUT_EVENT));

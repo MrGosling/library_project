@@ -52,7 +52,8 @@ function parseFiltersFromParams(params: URLSearchParams): Filters {
 }
 
 function Authors() {
-  const { isAuthenticated } = useAuth();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const { notify } = useNotification();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -241,7 +242,7 @@ function Authors() {
     <div className="page">
       <h1>Авторы</h1>
 
-      {isAuthenticated && <Link to="/authors/new">+ Добавить автора</Link>}
+      {isAdmin && <Link to="/authors/new">+ Добавить автора</Link>}
 
       <FiltersPanel onSubmit={handleFilterSubmit} onReset={resetFilters}>
         <input
@@ -339,7 +340,7 @@ function Authors() {
                 },
               ]}
               renderActions={
-                isAuthenticated
+                isAdmin
                   ? (author) => (
                       <>
                         <Link to={`/authors/${author.id}/edit`}>

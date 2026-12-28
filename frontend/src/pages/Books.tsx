@@ -83,7 +83,8 @@ function parseFiltersFromParams(params: URLSearchParams): Filters {
 }
 
 function Books() {
-  const { isAuthenticated } = useAuth();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const { notify } = useNotification();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -479,7 +480,7 @@ function Books() {
 
       {error && <Message type="error">{error}</Message>}
 
-      {isAuthenticated && (
+      {isAdmin && (
         <AddBookForm
           authors={authors}
           onCreated={() => setRefreshVersion((version) => version + 1)}
@@ -516,7 +517,7 @@ function Books() {
             },
           ]}
           renderActions={
-            isAuthenticated
+            isAdmin
               ? (book) => (
                   <>
                     <Link to={`/books/${book.id}/edit`}>Редактировать</Link>

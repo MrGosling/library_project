@@ -6,11 +6,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import Login from '../pages/Login';
 
-test('на странице есть поля логин и пароль', () => {
+test('на странице есть поля email и пароль', () => {
   const authValue = {
     token: null,
     isAuthenticated: false,
-    userId: null,
+    user: null,
+    isLoading: false,
     login: vi.fn(),
     register: vi.fn(),
     logout: vi.fn(),
@@ -26,7 +27,7 @@ test('на странице есть поля логин и пароль', () =>
     </MemoryRouter>
   );
 
-  expect(screen.getByLabelText(/логин/i)).toBeInTheDocument();
+  expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
   expect(screen.getByLabelText(/пароль/i)).toBeInTheDocument();
 });
 
@@ -36,7 +37,8 @@ test('при отправке формы вызывается login', async () =
   const authValue = {
     token: null,
     isAuthenticated: false,
-    userId: null,
+    user: null,
+    isLoading: false,
     login: loginFn,
     register: vi.fn(),
     logout: vi.fn(),
@@ -53,20 +55,21 @@ test('при отправке формы вызывается login', async () =
     </MemoryRouter>
   );
 
-  await userEvent.type(screen.getByLabelText(/логин/i), 'testuser');
+  await userEvent.type(screen.getByLabelText(/email/i), 'testuser@example.com');
   await userEvent.type(screen.getByLabelText(/пароль/i), 'testpass');
   await userEvent.click(screen.getByRole('button', { name: /войти/i }));
 
-  expect(loginFn).toHaveBeenCalledWith({ username: 'testuser', password: 'testpass' });
+  expect(loginFn).toHaveBeenCalledWith({ email: 'testuser@example.com', password: 'testpass' });
 });
 
 test('при неверном логине показывается ошибка', async () => {
-  const loginFn = vi.fn().mockRejectedValue(new Error('Неверный логин или пароль'));
+  const loginFn = vi.fn().mockRejectedValue(new Error('Неверный email или пароль'));
 
   const authValue = {
     token: null,
     isAuthenticated: false,
-    userId: null,
+    user: null,
+    isLoading: false,
     login: loginFn,
     register: vi.fn(),
     logout: vi.fn(),
@@ -82,9 +85,9 @@ test('при неверном логине показывается ошибка
     </MemoryRouter>
   );
 
-  await userEvent.type(screen.getByLabelText(/логин/i), 'wrong');
+  await userEvent.type(screen.getByLabelText(/email/i), 'wrong@example.com');
   await userEvent.type(screen.getByLabelText(/пароль/i), 'wrong');
   await userEvent.click(screen.getByRole('button', { name: /войти/i }));
 
-  expect(await screen.findByText(/неверный логин или пароль/i)).toBeInTheDocument();
+  expect(await screen.findByText(/неверный email или пароль/i)).toBeInTheDocument();
 });

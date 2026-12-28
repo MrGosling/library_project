@@ -42,7 +42,6 @@ export interface Favorite {
 }
 
 export interface FavoriteCreate {
-    user_id: number;
     book_id: number;
     is_read?: boolean;
 }
@@ -59,17 +58,20 @@ export interface ReviewCreate {
     rating: number;
     text: string | null;
     book_id: number;
-    user_id: number;
 }
 
 export interface LoginCredentials {
-    username: string;
+    email: string;
     password: string;
 }
 
 export interface TokenResponse {
     access_token: string;
     token_type: string;
+}
+
+export interface AuthLoginResponse extends TokenResponse {
+    user: User;
 }
 
 export interface RegisterPayload {
@@ -97,6 +99,8 @@ export interface AuthorCreate {
 }
 
 // Пользователь
+export type UserRole = 'reader' | 'admin';
+
 export interface User {
     id: number;
     username: string;
@@ -105,7 +109,7 @@ export interface User {
     last_name: string | null;
     is_active: boolean;
     is_superuser: boolean;
-    role: 'reader' | 'admin';
+    role: UserRole;
     created_at: string;
     last_login: string | null;
 }

@@ -22,7 +22,7 @@ vi.mock('../services/catalog', () => ({
 }));
 
 vi.mock('../context/AuthContext', () => ({
-  useAuth: () => ({ isAuthenticated: false }),
+  useAuth: () => ({ isAuthenticated: false, user: null }),
 }));
 
 vi.mock('../context/NotificationContext', () => ({

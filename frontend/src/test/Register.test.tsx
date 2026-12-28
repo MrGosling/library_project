@@ -40,7 +40,7 @@ test('регистрация через AuthContext отправляет дан�
   renderRegister();
   await submitForm();
 
-  expect(post).toHaveBeenCalledWith('/users/register', {
+  expect(post).toHaveBeenCalledWith('/auth/register', {
     username: 'reader',
     email: 'reader@example.com',
     first_name: null,
