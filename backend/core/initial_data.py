@@ -5,7 +5,7 @@ from backend.models.author import Author
 from backend.models.category import Category
 from backend.models.genre import Genre
 from backend.models.book import Book
-from backend.models.favorite import Favorite
+from backend.models.favorite import Favorite, ReadingStatus
 from backend.models.review import Review
 from backend.models.user import User
 
@@ -393,6 +393,11 @@ async def create_initial_favorites() -> None:
                         user_id=user.id,
                         book_id=book.id,
                         is_read=favorite_info['is_read'],
+                        status=(
+                            ReadingStatus.READ
+                            if favorite_info['is_read']
+                            else ReadingStatus.WANT
+                        ),
                     )
                 )
         await session.commit()
