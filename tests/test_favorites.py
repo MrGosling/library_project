@@ -7,7 +7,7 @@ from backend.api.v1.endpoints.favorites import router as favorites_router
 from backend.core.db import get_async_session
 from backend.core.exceptions import register_exception_handlers
 from backend.core.dependencies import get_current_user
-from backend.models.favorite import Favorite
+from backend.models.favorite import Favorite, ReadingStatus
 
 
 class FakeScalarResult:
@@ -40,6 +40,9 @@ class FakeFavoriteSession:
         return next((f for f in self.favorites if f.id == item_id), None)
 
     def add(self, favorite: Favorite) -> None:
+        # Записи истории (ReadingHistory) этот фейк не хранит.
+        if not isinstance(favorite, Favorite):
+            return
         favorite.id = self._next_id
         self._next_id += 1
         self.favorites.append(favorite)
@@ -55,7 +58,12 @@ class FakeFavoriteSession:
 
     @staticmethod
     def _build_favorite(favorite_id: int, user_id: int, book_id: int, is_read: bool = False) -> Favorite:
-        favorite = Favorite(user_id=user_id, book_id=book_id, is_read=is_read)
+        favorite = Favorite(
+            user_id=user_id,
+            book_id=book_id,
+            is_read=is_read,
+            status=ReadingStatus.READ if is_read else ReadingStatus.WANT,
+        )
         favorite.id = favorite_id
         return favorite
 
