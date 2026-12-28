@@ -21,13 +21,13 @@ function App() {
                 <Route path="/" element={<Home />} />
 
                 <Route path="/books" element={<Books />} />
-                <Route path="/books/new" element={<ProtectedRoute><BookFormPage /></ProtectedRoute>} />
-                <Route path="/books/:id/edit" element={<ProtectedRoute><BookFormPage /></ProtectedRoute>} />
+                <Route path="/books/new" element={<ProtectedRoute requiredRole="admin"><BookFormPage /></ProtectedRoute>} />
+                <Route path="/books/:id/edit" element={<ProtectedRoute requiredRole="admin"><BookFormPage /></ProtectedRoute>} />
                 <Route path="/books/:id" element={<BookDetail />} />
 
                 <Route path="/authors" element={<Authors />} />
-                <Route path="/authors/new" element={<ProtectedRoute><AuthorFormPage /></ProtectedRoute>} />
-                <Route path="/authors/:id/edit" element={<ProtectedRoute><AuthorFormPage /></ProtectedRoute>} />
+                <Route path="/authors/new" element={<ProtectedRoute requiredRole="admin"><AuthorFormPage /></ProtectedRoute>} />
+                <Route path="/authors/:id/edit" element={<ProtectedRoute requiredRole="admin"><AuthorFormPage /></ProtectedRoute>} />
 
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />

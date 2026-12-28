@@ -1,4 +1,7 @@
 from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -13,6 +16,10 @@ class Settings(BaseSettings):
     @property
     def database_url(self) -> str:
         return f'postgresql+asyncpg://{self.postgres_user}:{self.postgres_password}@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}'
+
+    secret_key: str | None = Field(default=None, repr=False)
+    algorithm: Literal['HS256'] = 'HS256'
+    access_token_expire_minutes: int = Field(default=30, gt=0)
 
     title: str = 'Library API'
     first_superuser_email: str | None = 'FIRST_SUPERUSER_EMAIL'

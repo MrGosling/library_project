@@ -1,10 +1,12 @@
 import pytest
+from conftest import library_admin
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from backend.api.v1.endpoints.reviews import router as reviews_router
 from backend.core.db import get_async_session
 from backend.core.exceptions import register_exception_handlers
+from backend.core.dependencies import get_current_user
 from backend.models.review import Review
 
 
@@ -66,6 +68,7 @@ def fake_session() -> FakeReviewSession:
 @pytest.fixture
 def client(fake_session: FakeReviewSession) -> TestClient:
     app = FastAPI()
+    app.dependency_overrides[get_current_user] = library_admin
     register_exception_handlers(app)
     app.include_router(reviews_router, prefix='/api/v1/reviews')
 
@@ -102,7 +105,7 @@ def test_get_review_returns_404_for_missing_review(client: TestClient) -> None:
 def test_create_review(client: TestClient, fake_session: FakeReviewSession) -> None:
     response = client.post(
         '/api/v1/reviews/',
-        json={'rating': 4, 'text': 'Хорошая книга', 'book_id': 2, 'user_id': 1},
+        json={'rating': 4, 'text': 'Хорошая книга', 'book_id': 2},
     )
 
     assert response.status_code == 201
@@ -114,7 +117,7 @@ def test_create_review(client: TestClient, fake_session: FakeReviewSession) -> N
 def test_create_review_without_text(client: TestClient, fake_session: FakeReviewSession) -> None:
     response = client.post(
         '/api/v1/reviews/',
-        json={'rating': 3, 'book_id': 1, 'user_id': 2},
+        json={'rating': 3, 'book_id': 1},
     )
 
     assert response.status_code == 201
@@ -141,7 +144,7 @@ def test_create_review_rejects_rating_out_of_range(
 ) -> None:
     response = client.post(
         '/api/v1/reviews/',
-        json={'rating': rating, 'book_id': 1, 'user_id': 1},
+        json={'rating': rating, 'book_id': 1},
     )
 
     assert response.status_code == 422

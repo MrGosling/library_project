@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session
-from backend.models.user import User
+from backend.models.user import User,UserRole
 from backend.schemas.user import UserCreate
 from backend.core.security import hash_password
 
@@ -28,7 +28,7 @@ def create_user(db: Session, user: UserCreate):
         first_name=user.first_name,
         last_name=user.last_name,
         password=hashed_password,
-        role='reader',
+        role=UserRole.READER,
         is_active=True,
     )
     db.add(db_user)

@@ -4,11 +4,13 @@ from collections.abc import AsyncIterator
 import httpx
 import pytest
 import pytest_asyncio
+from conftest import library_admin
 from fastapi import FastAPI
 
 from backend.api.v1.endpoints.books import router as books_router
 from backend.core.db import get_async_session
 from backend.core.exceptions import register_exception_handlers
+from backend.core.dependencies import get_current_user
 from backend.models.book import Book
 
 
@@ -110,6 +112,7 @@ class FakeFilterSession:
 @pytest_asyncio.fixture
 async def filter_client() -> AsyncIterator[httpx.AsyncClient]:
     app = FastAPI()
+    app.dependency_overrides[get_current_user] = library_admin
     register_exception_handlers(app)
     app.include_router(books_router, prefix='/api/v1/books')
     session = FakeFilterSession()

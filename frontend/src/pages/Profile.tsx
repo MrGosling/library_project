@@ -9,25 +9,25 @@ import { getErrorMessage } from '../utils/error.js';
 import type { ChangePasswordPayload } from '../types.js';
 
 function Profile() {
-  const { userId } = useAuth();
+  const { user } = useAuth();
   const [stats, setStats] = useState({ total: 0, read: 0 });
 
   useEffect(() => {
     getFavorites()
       .then((favorites) => {
-        const mine = favorites.filter((fav) => fav.user_id === userId);
         setStats({
-          total: mine.length,
-          read: mine.filter((fav) => fav.is_read).length,
+          total: favorites.length,
+          read: favorites.filter((fav) => fav.is_read).length,
         });
       })
       .catch(() => setStats({ total: 0, read: 0 }));
-  }, [userId]);
+  }, [user?.id]);
 
   return (
     <div className="profile-page">
       <div className="page-head">
         <h1>Личный кабинет</h1>
+        {user && <p>{user.username} — {user.role === 'admin' ? 'Администратор' : 'Читатель'}</p>}
       </div>
 
       <div className="profile__stats">
@@ -40,7 +40,7 @@ function Profile() {
           <span className="stat__label">Прочитано</span>
         </div>
         <div className="card stat">
-          <span className="stat__value">#{userId ?? '—'}</span>
+          <span className="stat__value">#{user?.id ?? '—'}</span>
           <span className="stat__label">ID пользователя</span>
         </div>
       </div>

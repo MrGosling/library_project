@@ -1,7 +1,7 @@
 /* eslint-env serviceworker */
 /* global self, caches, fetch */
 
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const STATIC_CACHE = `library-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `library-runtime-${CACHE_VERSION}`;
 const API_CACHE = `library-api-${CACHE_VERSION}`;
@@ -65,6 +65,11 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
 
   if (url.pathname.startsWith('/api/')) {
+    // Не кэшируем персональные ответы и не используем старый /auth/me офлайн.
+    if (request.headers.has('Authorization') || url.pathname.endsWith('/auth/me')) {
+      event.respondWith(fetch(request, { cache: 'no-store' }));
+      return;
+    }
     event.respondWith(networkFirst(request, API_CACHE));
     return;
   }

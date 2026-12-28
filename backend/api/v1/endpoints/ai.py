@@ -1,7 +1,8 @@
 import httpx
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from backend.core.exceptions import BadGatewayError, ServiceUnavailableError
+from backend.core.dependencies import get_current_user
 from backend.schemas.ai import RecommendationRequest, RecommendationResponse
 from backend.services.ai_recommendations import AIRecommendationService
 
@@ -10,7 +11,7 @@ router = APIRouter(prefix='/ai', tags=['AI'])
 ai_service = AIRecommendationService()
 
 
-@router.post('/recommendations', response_model=RecommendationResponse)
+@router.post('/recommendations', response_model=RecommendationResponse, dependencies=[Depends(get_current_user)],)
 async def get_book_recommendations(
     payload: RecommendationRequest,
 ) -> RecommendationResponse:

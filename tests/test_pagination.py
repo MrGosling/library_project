@@ -1,10 +1,12 @@
 import httpx
 import pytest
 import pytest_asyncio
+from conftest import library_admin
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from backend.core.db import get_async_session
+from backend.core.dependencies import get_current_user
 from backend.main import app
 from backend.models import Author, Base, Book, Category
 
@@ -39,6 +41,7 @@ async def pagination_client():
         async def override_session():
             yield SQLiteSession(session)
 
+        app.dependency_overrides[get_current_user] = library_admin
         app.dependency_overrides[get_async_session] = override_session
         try:
             async with httpx.AsyncClient(
@@ -47,6 +50,7 @@ async def pagination_client():
             ) as client:
                 yield client
         finally:
+            app.dependency_overrides.pop(get_current_user, None)
             app.dependency_overrides.pop(get_async_session, None)
     engine.dispose()
 

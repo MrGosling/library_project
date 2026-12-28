@@ -3,12 +3,13 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.db import get_async_session
+from backend.core.dependencies import require_role
 from backend.models.author import Author
 from backend.models.book import Book, book_genre
 from backend.models.favorite import Favorite
 from backend.models.genre import Genre
 from backend.models.review import Review
-from backend.models.user import User
+from backend.models.user import User, UserRole
 from backend.schemas.stats import (
     GenreBooksCount,
     StatsRead,
@@ -33,6 +34,7 @@ async def count_rows(model, session: AsyncSession) -> int:
         'Возвращает количество записей, средний рейтинг отзывов '
         'и количество книг в каждом жанре.'
     ),
+    dependencies=[Depends(require_role(UserRole.ADMIN))],
 )
 async def get_stats(
     session: AsyncSession = Depends(get_async_session),
@@ -80,6 +82,7 @@ async def get_stats(
         'Отчёт: книги, которые чаще всего добавляют в избранное. '
         'При равенстве — по возрастанию ID.'
     ),
+    dependencies=[Depends(require_role(UserRole.ADMIN))],
 )
 async def get_top_books(
     limit: int = Query(default=5, ge=1, le=20, description='Размер топа'),

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.pagination import paginate
 from backend.core.db import get_async_session
+from backend.core.dependencies import require_role
 from backend.core.exceptions import (
     ConflictError,
     NotFoundError,
@@ -14,6 +15,7 @@ from backend.core.exceptions import (
 )
 from backend.models.author import Author
 from backend.models.book import Book
+from backend.models.user import UserRole
 from backend.schemas.author import AuthorCreate, AuthorRead, AuthorUpdate
 from backend.schemas.pagination import Page
 
@@ -35,6 +37,7 @@ def author_or_404(author: Author | None) -> Author:
     '',
     response_model=AuthorRead,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_role(UserRole.ADMIN))],
 )
 async def create_author(
     author_data: AuthorCreate,
@@ -197,6 +200,7 @@ async def get_author(
 @router.put(
     '/{author_id}',
     response_model=AuthorRead,
+    dependencies=[Depends(require_role(UserRole.ADMIN))],
 )
 async def replace_author(
     author_id: int,
@@ -222,6 +226,7 @@ async def replace_author(
 @router.patch(
     '/{author_id}',
     response_model=AuthorRead,
+    dependencies=[Depends(require_role(UserRole.ADMIN))],
 )
 async def update_author(
     author_id: int,
@@ -249,6 +254,7 @@ async def update_author(
 @router.delete(
     '/{author_id}',
     status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_role(UserRole.ADMIN))],
 )
 async def delete_author(
     author_id: int,

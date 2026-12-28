@@ -1,10 +1,12 @@
 import pytest
+from conftest import library_admin
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from backend.api.v1.endpoints.favorites import router as favorites_router
 from backend.core.db import get_async_session
 from backend.core.exceptions import register_exception_handlers
+from backend.core.dependencies import get_current_user
 from backend.models.favorite import Favorite
 
 
@@ -66,6 +68,7 @@ def fake_session() -> FakeFavoriteSession:
 @pytest.fixture
 def client(fake_session: FakeFavoriteSession) -> TestClient:
     app = FastAPI()
+    app.dependency_overrides[get_current_user] = library_admin
     register_exception_handlers(app)
     app.include_router(favorites_router, prefix='/api/v1/favorites')
 
@@ -103,11 +106,11 @@ def test_get_favorite_returns_404_for_missing_favorite(client: TestClient) -> No
 def test_create_favorite(client: TestClient, fake_session: FakeFavoriteSession) -> None:
     response = client.post(
         '/api/v1/favorites/',
-        json={'user_id': 2, 'book_id': 3, 'is_read': False},
+        json={'book_id': 3, 'is_read': False},
     )
 
     assert response.status_code == 201
-    assert response.json()['user_id'] == 2
+    assert response.json()['user_id'] == 1
     assert response.json()['book_id'] == 3
     assert len(fake_session.favorites) == 2
 
@@ -115,7 +118,7 @@ def test_create_favorite(client: TestClient, fake_session: FakeFavoriteSession) 
 def test_create_favorite_with_is_read(client: TestClient, fake_session: FakeFavoriteSession) -> None:
     response = client.post(
         '/api/v1/favorites/',
-        json={'user_id': 1, 'book_id': 2, 'is_read': True},
+        json={'book_id': 2, 'is_read': True},
     )
 
     assert response.status_code == 201

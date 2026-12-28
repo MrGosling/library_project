@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 import pytest_asyncio
+from conftest import library_admin
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import create_engine
@@ -13,6 +14,7 @@ from backend.api.v1.endpoints.authors import router as authors_router
 from backend.api.v1.endpoints.books import router as books_router
 from backend.core.db import get_async_session
 from backend.core.exceptions import register_exception_handlers
+from backend.core.dependencies import get_current_user
 from backend.models.author import Author
 from backend.models.book import Book, book_category, book_genre
 from backend.models.category import Category
@@ -39,6 +41,7 @@ def session():
 @pytest_asyncio.fixture
 async def client(session: Session) -> AsyncIterator[AsyncClient]:
     app = FastAPI()
+    app.dependency_overrides[get_current_user] = library_admin
     register_exception_handlers(app)
     app.include_router(authors_router, prefix='/api/v1/authors')
     app.include_router(books_router, prefix='/api/v1/books')

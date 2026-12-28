@@ -17,7 +17,8 @@ function BookDetail() {
     const { id } = useParams();
     const bookId = Number(id);
     const navigate = useNavigate();
-    const { isAuthenticated, userId } = useAuth();
+    const { isAuthenticated, user } = useAuth();
+    const isAdmin = user?.role === 'admin';
     const { notify } = useNotification();
 
     const [book, setBook] = useState<Book | null>(null);
@@ -72,11 +73,11 @@ function BookDetail() {
     }, [reviews]);
 
     const handleAddFavorite = async () => {
-        if (userId === null) return;
+        if (!isAuthenticated) return;
         setNotice('');
         setError('');
         try {
-            await addFavorite({ user_id: userId, book_id: bookId, is_read: false });
+            await addFavorite({ book_id: bookId, is_read: false });
             setNotice('Книга добавлена в избранное.');
         } catch (err) {
             setError(getErrorMessage(err, 'Не удалось добавить в избранное'));
@@ -144,7 +145,7 @@ function BookDetail() {
                     <Message type="success">{notice}</Message>
                     <Message type="error">{error}</Message>
                     <div className="book-detail__actions">
-                        {isAuthenticated && <Link to={`/books/${book.id}/edit`} className="btn btn--ghost">Редактировать</Link>}
+                        {isAdmin && <Link to={`/books/${book.id}/edit`} className="btn btn--ghost">Редактировать</Link>}
                         {isAuthenticated && (
                             <button
                                 type="button"
@@ -154,7 +155,7 @@ function BookDetail() {
                                 ⭐ В избранное
                             </button>
                         )}
-                        {isAuthenticated && (
+                        {isAdmin && (
                             <button
                                 type="button"
                                 className="btn btn--danger"
@@ -182,10 +183,9 @@ function BookDetail() {
                     </ul>
                 )}
 
-                {isAuthenticated && userId !== null && (
+                {isAuthenticated && (
                     <ReviewForm
                         bookId={bookId}
-                        userId={userId}
                         onCreated={loadReviews}
                     />
                 )}
@@ -196,11 +196,10 @@ function BookDetail() {
 
 interface ReviewFormProps {
     bookId: number;
-    userId: number;
     onCreated: () => void;
 }
 
-function ReviewForm({ bookId, userId, onCreated }: ReviewFormProps) {
+function ReviewForm({ bookId, onCreated }: ReviewFormProps) {
     const [rating, setRating] = useState(5);
     const [text, setText] = useState('');
     const [error, setError] = useState('');
@@ -215,7 +214,6 @@ function ReviewForm({ bookId, userId, onCreated }: ReviewFormProps) {
                 rating: Number(rating),
                 text: text || null,
                 book_id: bookId,
-                user_id: userId,
             });
             setText('');
             setRating(5);

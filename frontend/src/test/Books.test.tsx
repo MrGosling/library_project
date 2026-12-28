@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { AuthContext } from '../context/AuthContext';
+import { makeUser } from './authFixture';
 import { NotificationProvider } from '../context/NotificationContext';
 import Books from '../pages/Books';
 import { getBooksPage } from '../services/books';
@@ -23,10 +24,12 @@ function renderBooks(isAuthenticated = false) {
         <MemoryRouter>
             <AuthContext.Provider
                 value={{
-                    token: null,
-                    userId: null,
+                    token: isAuthenticated ? 'jwt' : null,
+                    user: isAuthenticated ? makeUser('admin') : null,
+                    isLoading: false,
                     isAuthenticated,
                     login: vi.fn(),
+                    register: vi.fn(),
                     logout: vi.fn(),
                 }}
             >

@@ -3,9 +3,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.db import get_async_session
-from backend.core.security import hash_password, verify_password
-from backend.core.exceptions import ConflictError, UnauthorizedError
-from backend.models.user import User
+from backend.core.security import hash_password, verify_password, create_access_token
+from backend.core.exceptions import (
+    ConflictError,
+    ForbiddenError,
+    ServiceUnavailableError,
+    UnauthorizedError,
+)
+from backend.core.dependencies import get_current_user
+from backend.core.config import settings
+from backend.models.user import User, UserRole
 from backend.schemas.user import (
     UserCreate,
     UserLogin,
@@ -46,7 +53,7 @@ async def register(
         first_name=user_in.first_name,
         last_name=user_in.last_name,
         password=hash_password(user_in.password),
-        role='reader',
+        role=UserRole.READER,
         is_active=True,
         is_superuser=False,
     )
@@ -69,7 +76,18 @@ async def login(
     user = result.scalar_one_or_none()
     if user is None or not verify_password(user_in.password, user.password):
         raise UnauthorizedError('Invalid username or password')
-    return TokenResponse(access_token=f'token_{user.id}')
+    if not user.is_active:
+        raise ForbiddenError('Account is disabled')
+    if not settings.secret_key:
+        raise ServiceUnavailableError('Authentication is not configured')
+    return TokenResponse(
+        access_token=create_access_token(
+            {
+                'sub': user.email,
+                'role': user.role,
+            }
+        )
+    )
 
 
 @router.post(
@@ -77,8 +95,11 @@ async def login(
 )
 async def change_password(
     data: ChangePassword,
+    current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> User:
+    if data.username != current_user.username:
+        raise ForbiddenError('Cannot change another user password')
     result = await session.execute(
         select(User).where(User.username == data.username)
     )
@@ -96,12 +117,17 @@ async def change_password(
 )
 async def refresh_token(
     data: RefreshToken,
+    current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> TokenResponse:
-    if not data.token.startswith('token_'):
-        raise UnauthorizedError('Invalid token')
-    user_id = data.token.replace('token_', '')
-    user = await session.get(User, int(user_id))
-    if user is None:
-        raise UnauthorizedError('Invalid token')
-    return TokenResponse(access_token=f'token_{user.id}')
+    token_user = await get_current_user(token=data.token, session=session)
+    if token_user.id != current_user.id:
+        raise ForbiddenError('Cannot refresh for another user')
+    return TokenResponse(
+        access_token=create_access_token(
+            {
+                'sub': token_user.email,
+                'role': token_user.role,
+            }
+        )
+    )

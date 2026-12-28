@@ -10,25 +10,25 @@ import {
 
 import { AUTH_LOGOUT_EVENT, TOKEN_KEY } from '../api';
 import * as authService from '../services/auth';
-import type { LoginCredentials, TokenResponse } from '../types';
+import type { AuthLoginResponse, LoginCredentials, RegisterPayload, User } from '../types';
 
 // Типизируем объект, который будет лежать в контексте
 export interface AuthContextType {
   token: string | null;
-  userId: number | null;
+  user: User | null;
+  isLoading: boolean;
   isAuthenticated: boolean;
-  login: (credentials: LoginCredentials) => Promise<TokenResponse>;
+  login: (credentials: LoginCredentials) => Promise<AuthLoginResponse>;
+  register: (payload: RegisterPayload) => Promise<User>;
   logout: () => void;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const AuthContext = createContext<AuthContextType | null>(null);
 
-// Извлекаем ID пользователя из токена формата "token_{id}".
-function parseUserId(token: string | null): number | null {
-  if (!token || !token.startsWith('token_')) return null;
-  const id = Number.parseInt(token.replace('token_', ''), 10);
-  return Number.isNaN(id) ? null : id;
+interface Session {
+  token: string | null;
+  user: User | null;
 }
 
 interface AuthProviderProps {
@@ -36,27 +36,41 @@ interface AuthProviderProps {
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
-
-  const login = useCallback(async (credentials: LoginCredentials) => {
-    const data = await authService.login(credentials);
-    localStorage.setItem(TOKEN_KEY, data.access_token);
-    setToken(data.access_token);
-    return data;
-  }, []);
+  const [{ token, user }, setSession] = useState<Session>(() => ({
+    token: localStorage.getItem(TOKEN_KEY),
+    user: null,
+  }));
 
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
-    setToken(null);
+    setSession({ token: null, user: null });
   }, []);
+
+  const login = useCallback(async (credentials: LoginCredentials) => {
+    const data = await authService.login(credentials);
+    const accessToken = data.access_token;
+    localStorage.setItem(TOKEN_KEY, accessToken);
+    setSession({ token: null, user: null });
+    try {
+      const currentUser = await authService.getMe();
+      if (localStorage.getItem(TOKEN_KEY) !== accessToken) {
+        throw new Error('Сессия изменилась. Войдите снова.');
+      }
+      setSession({ token: accessToken, user: currentUser });
+      return data;
+    } catch (error) {
+      if (localStorage.getItem(TOKEN_KEY) === accessToken) logout();
+      throw error;
+    }
+  }, [logout]);
 
   // Сбрасываем состояние при принудительном выходе (401) и при изменении
   // токена в другой вкладке.
   useEffect(() => {
-    const handleLogout = () => setToken(null);
+    const handleLogout = () => setSession({ token: null, user: null });
     const handleStorage = (event: StorageEvent) => {
-      if (event.key === TOKEN_KEY) {
-        setToken(event.newValue);
+      if (event.key === TOKEN_KEY || event.key === null) {
+        setSession({ token: localStorage.getItem(TOKEN_KEY), user: null });
       }
     };
     window.addEventListener(AUTH_LOGOUT_EVENT, handleLogout);
@@ -67,15 +81,34 @@ export function AuthProvider({ children }: AuthProviderProps) {
     };
   }, []);
 
+  // При восстановлении сессии проверяем JWT и получаем профиль с сервера.
+  // Пока профиль проверяется, защищённые страницы не отображаются.
+  useEffect(() => {
+    if (!token || user) return;
+    let active = true;
+    authService.getMe()
+      .then((currentUser) => {
+        if (active && localStorage.getItem(TOKEN_KEY) === token) {
+          setSession({ token, user: currentUser });
+        }
+      })
+      .catch(() => {
+        if (active && localStorage.getItem(TOKEN_KEY) === token) logout();
+      });
+    return () => { active = false; };
+  }, [token, user, logout]);
+
   const value = useMemo<AuthContextType>(
     () => ({
       token,
-      userId: parseUserId(token),
-      isAuthenticated: Boolean(token),
+      user,
+      isLoading: Boolean(token && !user),
+      isAuthenticated: Boolean(token && user),
       login,
+      register: authService.register,
       logout,
     }),
-    [token, login, logout]
+    [token, user, login, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

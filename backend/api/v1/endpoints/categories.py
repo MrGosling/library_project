@@ -4,7 +4,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.db import get_async_session
 from backend.core.exceptions import ConflictError, NotFoundError
+from backend.core.dependencies import require_role
 from backend.models.category import Category
+from backend.models.user import UserRole
 from backend.schemas.category import CategoryCreate, CategoryRead
 
 router = APIRouter()
@@ -55,6 +57,7 @@ async def get_category(
     status_code=status.HTTP_201_CREATED,
     summary='Создать категорию',
     description='Создаёт новую категорию. Имя должно быть уникальным.',
+    dependencies=[Depends(require_role(UserRole.ADMIN))],
 )
 async def create_category(
     data: CategoryCreate,
@@ -78,6 +81,7 @@ async def create_category(
     status_code=status.HTTP_204_NO_CONTENT,
     summary='Удалить категорию',
     description='Удаляет категорию по ID.',
+    dependencies=[Depends(require_role(UserRole.ADMIN))],
 )
 async def delete_category(
     category_id: int,
