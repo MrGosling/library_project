@@ -9,6 +9,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 
 # revision identifiers, used by Alembic.
@@ -24,7 +25,9 @@ def upgrade() -> None:
     reading_status = sa.Enum(*STATUSES, name='readingstatus')
     reading_status.create(op.get_bind(), checkfirst=True)
     # Колонки ниже используют уже созданный тип, повторно не создаём.
-    status_type = sa.Enum(*STATUSES, name='readingstatus', create_type=False)
+    status_type = postgresql.ENUM(
+        *STATUSES, name='readingstatus', create_type=False
+    )
 
     op.add_column(
         'favorite',
