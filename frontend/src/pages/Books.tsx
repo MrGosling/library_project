@@ -142,7 +142,10 @@ function Books() {
 
   useEffect(() => {
     if (debouncedSearch !== appliedFilters.search) {
-      updateParams({ search: debouncedSearch });
+      updateParams({
+        ...filters,
+        search: debouncedSearch,
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearch]);
@@ -240,6 +243,8 @@ function Books() {
       pub_year: filters.pub_year,
       pub_year_from: filters.pub_year_from,
       pub_year_to: filters.pub_year_to,
+      sort_by: filters.sort_by,
+      sort_order: filters.sort_order,
     });
   };
 
@@ -535,7 +540,11 @@ function Books() {
       ) : (
         <div className="grid">
           {books.map((book) => (
-            <BookCard key={book.id} book={book} />
+            <BookCard
+              key={book.id}
+              book={book}
+              authorName={authorsById[book.author_id]}
+            />
           ))}
         </div>
       )}
