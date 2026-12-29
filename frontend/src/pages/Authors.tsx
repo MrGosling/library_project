@@ -92,7 +92,10 @@ function Authors() {
 
   useEffect(() => {
     if (debouncedSearch !== appliedFilters.search) {
-      updateParams({ search: debouncedSearch });
+      updateParams({
+        ...filters,
+        search: debouncedSearch,
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearch]);
@@ -163,6 +166,8 @@ function Authors() {
       search: searchInput.trim(),
       birth_year_from: filters.birth_year_from,
       birth_year_to: filters.birth_year_to,
+      sort_by: filters.sort_by,
+      sort_order: filters.sort_order,
     });
   };
 

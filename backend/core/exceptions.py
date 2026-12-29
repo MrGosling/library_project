@@ -23,6 +23,10 @@ class ValidationError(AppError):
     status_code = 422
 
 
+class InvalidStatusTransitionError(ValidationError):
+    """Недопустимая смена статуса чтения (например, read → want)."""
+
+
 class UnauthorizedError(AppError):
     status_code = status.HTTP_401_UNAUTHORIZED
 

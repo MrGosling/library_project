@@ -47,6 +47,9 @@ class Book(Base):
         ForeignKey('author.id', ondelete='CASCADE'), nullable=False
     )
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    read_count: Mapped[int] = mapped_column(
+        default=0, server_default='0', nullable=False
+    )
 
     # Relationships
     author: Mapped['Author'] = relationship(back_populates='books')
