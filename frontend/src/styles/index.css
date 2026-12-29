@@ -648,9 +648,186 @@ a:hover {
 
 .favorite-row {
   display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.favorite-row__main {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+}
+
+.favorite-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.status-menu {
+  position: relative;
+}
+
+.status-menu__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.95rem;
+  font-family: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.status-menu__button:hover {
+  background: var(--color-bg);
+}
+
+.status-menu__button:focus-visible,
+.status-menu__button--open {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.status-menu__button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.status-menu__chevron {
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--color-muted);
+  border-bottom: 2px solid var(--color-muted);
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.2s ease;
+}
+
+.status-menu__button--open .status-menu__chevron {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.status-menu__list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 100%;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  outline: none;
+  animation: status-menu-in 0.12s ease-out;
+}
+
+@keyframes status-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.status-menu__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  cursor: pointer;
+  color: var(--color-text);
+}
+
+.status-menu__option--active {
+  background: var(--color-bg);
+  color: var(--color-primary);
+}
+
+.status-menu__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.status-menu__option--want .status-menu__dot {
+  background: #f59e0b;
+}
+
+.status-menu__option--reading .status-menu__dot {
+  background: var(--color-primary);
+}
+
+.status-menu__option--read .status-menu__dot {
+  background: #16a34a;
+}
+
+.status-menu__option--abandoned .status-menu__dot {
+  background: var(--color-muted);
+}
+
+.history-toggle__icon {
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.2s ease;
+}
+
+.history-toggle--open {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.history-toggle--open .history-toggle__icon {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.favorite-history {
+  border-top: 1px solid #e5e7eb;
+  padding-top: 10px;
+}
+
+.favorite-history__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.favorite-history__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.favorite-history__empty {
+  margin: 0;
+  color: #6b7280;
+  font-size: 0.9rem;
 }
 
 .favorite-row h3 {

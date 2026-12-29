@@ -15,7 +15,10 @@ from backend.schemas.favorite import (
     FavoriteUpdate,
     ReadingHistoryRead,
 )
-from backend.services.reading_status import change_reading_status
+from backend.services.reading_status import (
+    change_reading_status,
+    record_initial_read,
+)
 
 router = APIRouter()
 
@@ -46,6 +49,9 @@ async def create_favorite(data: FavoriteCreate, current_user: User = Depends(get
         status=ReadingStatus.READ if data.is_read else ReadingStatus.WANT,
     )
     session.add(favorite)
+    if favorite.status == ReadingStatus.READ:
+        await session.flush()
+        await record_initial_read(session, favorite)
     await session.commit()
     await session.refresh(favorite)
     return favorite

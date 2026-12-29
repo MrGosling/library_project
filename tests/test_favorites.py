@@ -8,6 +8,7 @@ from backend.core.db import get_async_session
 from backend.core.exceptions import register_exception_handlers
 from backend.core.dependencies import get_current_user
 from backend.models.favorite import Favorite, ReadingStatus
+from backend.models.reading_history import ReadingHistory
 
 
 class FakeScalarResult:
@@ -32,16 +33,22 @@ class FakeFavoriteSession:
             self._build_favorite(favorite_id=1, user_id=1, book_id=1, is_read=False)
         ]
         self._next_id = 2
+        self.history: list[ReadingHistory] = []
+        self.statements: list = []
 
     async def execute(self, statement) -> FakeResult:
+        self.statements.append(statement)
         return FakeResult(list(self.favorites))
+
+    async def flush(self) -> None:
+        return None
 
     async def get(self, model: type, item_id: int) -> Favorite | None:
         return next((f for f in self.favorites if f.id == item_id), None)
 
     def add(self, favorite: Favorite) -> None:
-        # Записи истории (ReadingHistory) этот фейк не хранит.
-        if not isinstance(favorite, Favorite):
+        if isinstance(favorite, ReadingHistory):
+            self.history.append(favorite)
             return
         favorite.id = self._next_id
         self._next_id += 1
@@ -160,3 +167,25 @@ def test_delete_favorite_returns_404_for_missing_favorite(client: TestClient) ->
 
     assert response.status_code == 404
     assert response.json() == {'detail': 'Favorite not found'}
+
+
+def test_create_read_favorite_records_history(client: TestClient, fake_session: FakeFavoriteSession) -> None:
+    response = client.post('/api/v1/favorites/', json={'book_id': 2, 'is_read': True})
+
+    assert response.status_code == 201
+    assert len(fake_session.history) == 1
+    event = fake_session.history[0]
+    assert event.favorite_id == response.json()['id']
+    assert event.book_id == 2
+    assert event.from_status == ReadingStatus.WANT
+    assert event.to_status == ReadingStatus.READ
+    # read_count книги увеличивается UPDATE-запросом.
+    assert any('UPDATE book' in str(st) for st in fake_session.statements)
+
+
+def test_create_unread_favorite_has_no_history(client: TestClient, fake_session: FakeFavoriteSession) -> None:
+    response = client.post('/api/v1/favorites/', json={'book_id': 2, 'is_read': False})
+
+    assert response.status_code == 201
+    assert fake_session.history == []
+    assert fake_session.statements == []

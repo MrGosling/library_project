@@ -34,11 +34,24 @@ export interface Genre {
     name: string;
 }
 
+export type ReadingStatus = 'want' | 'reading' | 'read' | 'abandoned';
+
 export interface Favorite {
     id: number;
     user_id: number;
     book_id: number;
     is_read: boolean;
+    status: ReadingStatus;
+}
+
+export interface ReadingHistoryEntry {
+    id: number;
+    favorite_id: number;
+    user_id: number;
+    book_id: number;
+    from_status: ReadingStatus;
+    to_status: ReadingStatus;
+    changed_at: string;
 }
 
 export interface FavoriteCreate {

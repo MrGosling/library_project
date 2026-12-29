@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Запись читательского дневника № {{ record_id }}</title>
+  <style>
+    @page { size: A4; margin: 2cm; }
+    body {
+      font-family: 'DejaVu Sans', sans-serif;
+      font-size: 12pt;
+      color: #222;
+    }
+    h1 {
+      font-size: 18pt;
+      margin: 0 0 4pt;
+    }
+    .subtitle {
+      color: #666;
+      margin-bottom: 24pt;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      text-align: left;
+      vertical-align: top;
+      padding: 8pt;
+      border-bottom: 1px solid #ddd;
+    }
+    th {
+      width: 35%;
+      color: #555;
+      font-weight: normal;
+    }
+    .footer {
+      margin-top: 32pt;
+      font-size: 9pt;
+      color: #888;
+    }
+  </style>
+</head>
+<body>
+  <h1>Запись читательского дневника</h1>
+  <div class="subtitle">Электронная библиотека</div>
+
+  <table>
+    <tr>
+      <th>Номер записи</th>
+      <td>{{ record_id }}</td>
+    </tr>
+    <tr>
+      <th>Читатель</th>
+      <td>{{ reader_name }}</td>
+    </tr>
+    <tr>
+      <th>Книга</th>
+      <td>{{ book_title }}</td>
+    </tr>
+    <tr>
+      <th>Автор</th>
+      <td>{{ author_name }}</td>
+    </tr>
+    <tr>
+      <th>Дата прочтения</th>
+      <td>{{ read_at }}</td>
+    </tr>
+    <tr>
+      <th>Средняя оценка книги</th>
+      <td>{{ avg_rating }}</td>
+    </tr>
+  </table>
+
+  <div class="footer">Запись сформирована {{ generated_at }}</div>
+</body>
+</html>

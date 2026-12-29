@@ -60,6 +60,35 @@ async def get_user_favorite(
     return favorite
 
 
+async def increment_read_count(session: AsyncSession, book_id: int) -> None:
+    """Счётчик растёт в SQL, чтобы не терять одновременные прочтения."""
+    await session.execute(
+        update(Book)
+        .where(Book.id == book_id)
+        .values(read_count=Book.read_count + 1)
+    )
+
+
+async def record_initial_read(
+    session: AsyncSession, favorite: Favorite
+) -> None:
+    """Книга добавлена в избранное сразу прочитанной: событие want → read.
+
+    Вызывать после flush (нужен favorite.id), до commit — всё в одной
+    транзакции с созданием записи.
+    """
+    session.add(
+        ReadingHistory(
+            favorite_id=favorite.id,
+            user_id=favorite.user_id,
+            book_id=favorite.book_id,
+            from_status=ReadingStatus.WANT,
+            to_status=ReadingStatus.READ,
+        )
+    )
+    await increment_read_count(session, favorite.book_id)
+
+
 async def _save_status_change(
     session: AsyncSession, favorite: Favorite, new_status: ReadingStatus
 ) -> None:
@@ -79,12 +108,7 @@ async def _save_status_change(
             )
         )
         if new_status == ReadingStatus.READ:
-            # Счётчик растёт в SQL, чтобы не терять одновременные прочтения.
-            await session.execute(
-                update(Book)
-                .where(Book.id == favorite.book_id)
-                .values(read_count=Book.read_count + 1)
-            )
+            await increment_read_count(session, favorite.book_id)
 
         await session.commit()
     except Exception:
