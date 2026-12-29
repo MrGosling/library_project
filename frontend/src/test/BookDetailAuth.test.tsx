@@ -21,7 +21,7 @@ test('читатель отправляет отзывы и избранное �
   vi.mocked(getBook).mockResolvedValue({ id: 1, title: 'Атлас', pub_year: 2020, author_id: 1 });
   vi.mocked(getAuthor).mockResolvedValue({ id: 1, full_name: 'Автор' });
   vi.mocked(getReviews).mockResolvedValue([]);
-  vi.mocked(addFavorite).mockResolvedValue({ id: 1, user_id: 1, book_id: 1, is_read: false });
+  vi.mocked(addFavorite).mockResolvedValue({ id: 1, user_id: 1, book_id: 1, is_read: false, status: 'want' });
   vi.mocked(createReview).mockResolvedValue({ id: 1, user_id: 1, book_id: 1, rating: 5, text: null });
 
   render(

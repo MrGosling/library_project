@@ -13,6 +13,7 @@ from backend.api.v1.endpoints.favorites import router as favorites_router
 from backend.api.v1.endpoints.stats import router as stats_router
 from backend.api.v1.endpoints.auth import router as auth_router
 from backend.api.v1.endpoints.admin import router as admin_router
+from backend.api.v1.endpoints.reports import router as reports_router
 
 endpoints_router = APIRouter()
 
@@ -37,3 +38,6 @@ endpoints_router.include_router(favorites_router, prefix='/favorites', tags=['Fa
 endpoints_router.include_router(stats_router, prefix='/stats', tags=['Stats'])
 endpoints_router.include_router(auth_router, prefix='/auth', tags=['Auth'])
 endpoints_router.include_router(admin_router, prefix='/admin', tags=['Admin'])
+endpoints_router.include_router(
+    reports_router, prefix='/reports', tags=['Reports']
+)

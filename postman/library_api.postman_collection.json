@@ -1083,6 +1083,498 @@
           }
         }
       ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "Вход читателя (reader6)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"reader_token\", pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"reader6@example.com\", \"password\": \"reader_password\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Избранное: прочитанная книга",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                  "const favorites = pm.response.json();",
+                  "const finished = favorites.find(f => f.status === \"read\");",
+                  "pm.test(\"Есть прочитанная книга\", () => pm.expect(finished).to.exist);",
+                  "if (finished) pm.collectionVariables.set(\"read_favorite_id\", finished.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{reader_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/favorites/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "favorites",
+                ""
+              ]
+            }
+          }
+        },
+        {
+          "name": "История чтения: событие «прочитано»",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                  "const history = pm.response.json();",
+                  "const readEvent = history.find(h => h.to_status === \"read\");",
+                  "pm.test(\"Есть событие перехода в read\", () => pm.expect(readEvent).to.exist);",
+                  "if (readEvent) pm.collectionVariables.set(\"read_history_id\", readEvent.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{reader_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/favorites/{{read_favorite_id}}/history",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "favorites",
+                "{{read_favorite_id}}",
+                "history"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Запись читательского дневника (PDF)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Content-Type application/pdf\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/pdf\"));",
+                  "pm.test(\"Имя файла invoice_<id>.pdf\", () => pm.expect(pm.response.headers.get(\"Content-Disposition\")).to.include(\"invoice_\" + pm.collectionVariables.get(\"read_history_id\") + \".pdf\"));",
+                  "pm.test(\"Тело начинается с %PDF\", () => pm.expect(pm.response.text().slice(0, 4)).to.eql(\"%PDF\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{reader_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/reports/documents/invoice/{{read_history_id}}/pdf",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "documents",
+                "invoice",
+                "{{read_history_id}}",
+                "pdf"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Вернуть книгу в «читаю» (read → reading)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Статус reading\", () => pm.expect(pm.response.json().status).to.eql(\"reading\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{reader_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\": \"reading\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/favorites/{{read_favorite_id}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "favorites",
+                "{{read_favorite_id}}",
+                "status"
+              ]
+            }
+          }
+        },
+        {
+          "name": "История: событие не о прочтении",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                  "const history = pm.response.json();",
+                  "const last = history[history.length - 1];",
+                  "pm.test(\"Последнее событие read → reading\", () => pm.expect(last.to_status).to.eql(\"reading\"));",
+                  "pm.collectionVariables.set(\"not_read_history_id\", last.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{reader_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/favorites/{{read_favorite_id}}/history",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "favorites",
+                "{{read_favorite_id}}",
+                "history"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PDF прошлого прочтения доступен после смены статуса",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{reader_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/reports/documents/invoice/{{read_history_id}}/pdf",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "documents",
+                "invoice",
+                "{{read_history_id}}",
+                "pdf"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PDF для события не о прочтении (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{reader_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/reports/documents/invoice/{{not_read_history_id}}/pdf",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "documents",
+                "invoice",
+                "{{not_read_history_id}}",
+                "pdf"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Снова прочитано (reading → read)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Статус read\", () => pm.expect(pm.response.json().status).to.eql(\"read\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{reader_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\": \"read\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/favorites/{{read_favorite_id}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "favorites",
+                "{{read_favorite_id}}",
+                "status"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PDF несуществующей записи (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{reader_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/reports/documents/invoice/999999/pdf",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "documents",
+                "invoice",
+                "999999",
+                "pdf"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PDF без авторизации (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/reports/documents/invoice/{{read_history_id}}/pdf",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reports",
+                "documents",
+                "invoice",
+                "{{read_history_id}}",
+                "pdf"
+              ]
+            }
+          }
+        }
+      ]
     }
   ],
   "variable": [
@@ -1096,6 +1588,22 @@
     },
     {
       "key": "book_id",
+      "value": ""
+    },
+    {
+      "key": "reader_token",
+      "value": ""
+    },
+    {
+      "key": "read_favorite_id",
+      "value": ""
+    },
+    {
+      "key": "read_history_id",
+      "value": ""
+    },
+    {
+      "key": "not_read_history_id",
       "value": ""
     }
   ]

@@ -1,3 +1,4 @@
+import random
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select, update
@@ -559,6 +560,12 @@ async def create_initial_favorites() -> None:
         await session.commit()
 
 
+def random_date_this_year(now: datetime) -> datetime:
+    """Случайный момент с 1 января текущего года до now (UTC)."""
+    start = datetime(now.year, 1, 1, tzinfo=timezone.utc)
+    return start + (now - start) * random.random()
+
+
 async def create_initial_reading_history() -> None:
     history_data = [
         {
@@ -703,30 +710,38 @@ async def create_initial_reading_history() -> None:
         },
     ]
     now = datetime.now(timezone.utc)
+    days_ago = {
+        (item['username'], item['title']): item['days_ago']
+        for item in history_data
+    }
 
     async with AsyncSessionLocal() as session:
-        for history_info in history_data:
-            result = await session.execute(
-                select(Favorite)
-                .join(Favorite.user)
-                .join(Favorite.book)
-                .where(
-                    User.username == history_info['username'],
-                    Book.title == history_info['title'],
-                    Favorite.status == ReadingStatus.READ,
-                )
-                .with_for_update(of=Favorite)
+        # Все прочитанные записи без события «прочитано» в истории.
+        # Поиск по favorite.id: событие получит каждая запись, даже если
+        # в каталоге окажутся книги с одинаковым названием.
+        has_read_event = (
+            select(ReadingHistory.id)
+            .where(
+                ReadingHistory.favorite_id == Favorite.id,
+                ReadingHistory.to_status == ReadingStatus.READ,
             )
-            favorite = result.scalars().first()
-            if favorite is None:
-                continue
-            result = await session.execute(
-                select(ReadingHistory.id).where(
-                    ReadingHistory.favorite_id == favorite.id
-                )
+            .exists()
+        )
+        result = await session.execute(
+            select(Favorite, User.username, Book.title)
+            .join(Favorite.user)
+            .join(Favorite.book)
+            .where(Favorite.status == ReadingStatus.READ, ~has_read_event)
+            .order_by(Favorite.id)
+            .with_for_update(of=Favorite)
+        )
+        for favorite, username, title in result.all():
+            known_days = days_ago.get((username, title))
+            changed_at = (
+                now - timedelta(days=known_days)
+                if known_days is not None
+                else random_date_this_year(now)
             )
-            if result.first():
-                continue
             session.add(
                 ReadingHistory(
                     favorite_id=favorite.id,
@@ -734,7 +749,7 @@ async def create_initial_reading_history() -> None:
                     book_id=favorite.book_id,
                     from_status=ReadingStatus.WANT,
                     to_status=ReadingStatus.READ,
-                    changed_at=now - timedelta(days=history_info['days_ago']),
+                    changed_at=changed_at,
                 )
             )
             await session.execute(
