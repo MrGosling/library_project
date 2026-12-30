@@ -8,11 +8,11 @@ from backend.core.db import get_async_session
 from backend.core.dependencies import get_current_user, require_role
 from backend.models.user import User, UserRole
 from backend.schemas.reports import (
-    CategorySales,
+    CategoryReadings,
     KPISummary,
     ReportPeriod,
-    SalesChartData,
-    TopProduct,
+    ReadingChartData,
+    TopBook,
 )
 from backend.services.analytics import AnalyticsService
 from backend.services.dashboard import DashboardService
@@ -78,67 +78,72 @@ async def get_kpi_summary(
 
 
 @router.get(
-    '/dashboard/sales-chart',
-    response_model=list[SalesChartData],
+    '/dashboard/reading-chart',
+    response_model=list[ReadingChartData],
     summary='Динамика прочтений по дням',
     dependencies=[Depends(require_role(UserRole.ADMIN))],
 )
-async def get_sales_chart(
+async def get_reading_chart(
     period: ReportPeriod = 'week',
     session: AsyncSession = Depends(get_async_session),
-) -> list[SalesChartData]:
-    return await DashboardService(session).get_sales_chart_data(period)
+) -> list[ReadingChartData]:
+    return await DashboardService(session).get_reading_chart_data(period)
 
 
 @router.get(
-    '/dashboard/top-products',
-    response_model=list[TopProduct],
+    '/dashboard/top-books',
+    response_model=list[TopBook],
     summary='Топ дочитанных книг',
     dependencies=[Depends(require_role(UserRole.ADMIN))],
 )
-async def get_top_products(
+async def get_top_books(
     limit: int = Query(default=10, ge=1),
     session: AsyncSession = Depends(get_async_session),
-) -> list[TopProduct]:
-    return await DashboardService(session).get_top_products(limit)
+) -> list[TopBook]:
+    return await DashboardService(session).get_top_books(limit)
 
 
 @router.get(
-    '/analytics/sales-by-category',
-    response_model=list[CategorySales],
-    summary='Прочтения по категориям',
+    '/analytics/readings-by-category',
+    response_model=list[CategoryReadings],
+    summary='Прочтения и средние оценки по категориям',
+    description=(
+        'Количество завершённых прочтений за выбранные даты и средняя оценка '
+        'по всем отзывам к дочитанным за этот период книгам. '
+        'Если отзывов нет, avg_rating равен null.'
+    ),
     dependencies=[Depends(require_role(UserRole.ADMIN))],
 )
-async def sales_by_category(
+async def readings_by_category(
     date_from: date,
     date_to: date,
     session: AsyncSession = Depends(get_async_session),
-) -> list[CategorySales]:
-    return await AnalyticsService(session).sales_by_category(date_from, date_to)
+) -> list[CategoryReadings]:
+    return await AnalyticsService(session).readings_by_category(date_from, date_to)
 
 
 @router.get(
-    '/analytics/sales-by-category/csv',
+    '/analytics/readings-by-category/csv',
     response_class=StreamingResponse,
     summary='Экспорт отчёта в CSV',
     dependencies=[Depends(require_role(UserRole.ADMIN))],
     responses={200: {'content': {'text/csv': {}}}},
 )
-async def export_sales_csv(
+async def export_readings_csv(
     date_from: date,
     date_to: date,
     session: AsyncSession = Depends(get_async_session),
 ) -> StreamingResponse:
-    data = await AnalyticsService(session).sales_by_category(date_from, date_to)
+    data = await AnalyticsService(session).readings_by_category(date_from, date_to)
     return StreamingResponse(
         iter([generate_csv(data)]),
         media_type='text/csv',
-        headers={'Content-Disposition': 'attachment; filename=sales_by_category.csv'},
+        headers={'Content-Disposition': 'attachment; filename=readings_by_category.csv'},
     )
 
 
 @router.get(
-    '/analytics/sales-by-category/excel',
+    '/analytics/readings-by-category/excel',
     response_class=StreamingResponse,
     summary='Экспорт отчёта в Excel',
     dependencies=[Depends(require_role(UserRole.ADMIN))],
@@ -150,14 +155,14 @@ async def export_sales_csv(
         }
     },
 )
-async def export_sales_excel(
+async def export_readings_excel(
     date_from: date,
     date_to: date,
     session: AsyncSession = Depends(get_async_session),
 ) -> StreamingResponse:
-    data = await AnalyticsService(session).sales_by_category(date_from, date_to)
+    data = await AnalyticsService(session).readings_by_category(date_from, date_to)
     return StreamingResponse(
         iter([generate_excel(data)]),
         media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        headers={'Content-Disposition': 'attachment; filename=sales_by_category.xlsx'},
+        headers={'Content-Disposition': 'attachment; filename=readings_by_category.xlsx'},
     )

@@ -11,8 +11,8 @@ from backend.models.user import User, UserRole
 from backend.schemas.reports import (
     KPISummary,
     ReportPeriod,
-    SalesChartData,
-    TopProduct,
+    ReadingChartData,
+    TopBook,
 )
 
 
@@ -60,9 +60,9 @@ class DashboardService:
             avg_rating=round(float(avg_rating), 2) if avg_rating is not None else None,
         )
 
-    async def get_sales_chart_data(
+    async def get_reading_chart_data(
         self, period: ReportPeriod
-    ) -> list[SalesChartData]:
+    ) -> list[ReadingChartData]:
         start, end = period_bounds(period)
 
         # В PostgreSQL приводим дату события к UTC, как и границы периода.
@@ -83,7 +83,7 @@ class DashboardService:
         counts = {str(day): count for day, count in result.all()}
 
         return [
-            SalesChartData(
+            ReadingChartData(
                 date=start.date() + timedelta(days=offset),
                 total=counts.get(
                     (start.date() + timedelta(days=offset)).isoformat(), 0
@@ -92,7 +92,7 @@ class DashboardService:
             for offset in range(PERIOD_DAYS[period])
         ]
 
-    async def get_top_products(self, limit: int) -> list[TopProduct]:
+    async def get_top_books(self, limit: int) -> list[TopBook]:
         read_count = func.count(ReadingHistory.id).label('read_count')
         result = await self.session.execute(
             select(Book.id, Book.title, read_count)
@@ -103,6 +103,6 @@ class DashboardService:
             .limit(limit)
         )
         return [
-            TopProduct(book_id=book_id, title=title, read_count=count)
+            TopBook(book_id=book_id, title=title, read_count=count)
             for book_id, title, count in result.all()
         ]

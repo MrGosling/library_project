@@ -35,7 +35,8 @@ async def seed(session):
     author = Author(full_name='Автор')
     fiction = Category(name='Художественная литература')
     history = Category(name='История')
-    session.add_all([author, fiction, history])
+    no_reviews = Category(name='Без отзывов')
+    session.add_all([author, fiction, history, no_reviews])
     await session.flush()
 
     books = [
@@ -43,7 +44,10 @@ async def seed(session):
              categories=[fiction]),
         Book(title='Книга Б', pub_year=2001, author_id=author.id,
              categories=[fiction, history]),
-        Book(title='Книга В', pub_year=2002, author_id=author.id),
+        Book(title='Книга В', pub_year=2002, author_id=author.id,
+             categories=[no_reviews]),
+        Book(title='Книга Г', pub_year=2003, author_id=author.id,
+             categories=[fiction]),
     ]
     readers = [
         User(username=f'reader{i}', email=f'reader{i}@example.com',
@@ -85,6 +89,9 @@ async def seed(session):
         event(favorite_c, 365, reading, read),
         event(favorite_c, 1, read, reading),
         Review(rating=5, book_id=books[0].id, user_id=readers[0].id),
+        Review(rating=4, book_id=books[0].id, user_id=readers[1].id),
+        # Отзыв к книге, которую в выбранный период не дочитывали.
+        Review(rating=1, book_id=books[3].id, user_id=readers[0].id),
         Review(rating=2, book_id=books[1].id, user_id=readers[1].id),
     ])
     await session.commit()
@@ -140,7 +147,7 @@ async def test_kpi(reports_client, period, readers, completed):
         'period': period,
         'new_readers': readers,
         'completed_books': completed,
-        'avg_rating': 3.5,
+        'avg_rating': 3.0,
     }
 
 
@@ -150,7 +157,7 @@ async def test_kpi(reports_client, period, readers, completed):
 )
 async def test_chart(reports_client, period, days, completed):
     response = await reports_client.get(
-        f'{URL}/dashboard/sales-chart?period={period}'
+        f'{URL}/dashboard/reading-chart?period={period}'
     )
     assert response.status_code == 200
     data = response.json()
@@ -162,8 +169,8 @@ async def test_chart(reports_client, period, days, completed):
     assert data[-7]['total'] == 1
 
 
-async def test_top_products(reports_client):
-    response = await reports_client.get(f'{URL}/dashboard/top-products?limit=2')
+async def test_top_books(reports_client):
+    response = await reports_client.get(f'{URL}/dashboard/top-books?limit=2')
     assert response.status_code == 200
     data = response.json()
     assert [(row['title'], row['read_count']) for row in data] == [
@@ -179,25 +186,25 @@ async def test_empty_dashboard(reports_client):
         'period': 'month', 'new_readers': 0,
         'completed_books': 0, 'avg_rating': None,
     }
-    chart = (await reports_client.get(f'{URL}/dashboard/sales-chart')).json()
+    chart = (await reports_client.get(f'{URL}/dashboard/reading-chart')).json()
     assert len(chart) == 7 and all(row['total'] == 0 for row in chart)
-    assert (await reports_client.get(f'{URL}/dashboard/top-products')).json() == []
+    assert (await reports_client.get(f'{URL}/dashboard/top-books')).json() == []
 
 
 @pytest.mark.parametrize('path', [
     '/dashboard/kpi?period=bad',
-    '/dashboard/sales-chart?period=bad',
-    '/dashboard/top-products?limit=0',
+    '/dashboard/reading-chart?period=bad',
+    '/dashboard/top-books?limit=0',
 ])
 async def test_invalid_dashboard_parameters(reports_client, path):
     assert (await reports_client.get(URL + path)).status_code == 422
 
 
 @pytest.mark.parametrize('path', [
-    '/dashboard/kpi', '/dashboard/sales-chart', '/dashboard/top-products',
-    '/analytics/sales-by-category?date_from=2026-01-01&date_to=2026-01-31',
-    '/analytics/sales-by-category/csv?date_from=2026-01-01&date_to=2026-01-31',
-    '/analytics/sales-by-category/excel?date_from=2026-01-01&date_to=2026-01-31',
+    '/dashboard/kpi', '/dashboard/reading-chart', '/dashboard/top-books',
+    '/analytics/readings-by-category?date_from=2026-01-01&date_to=2026-01-31',
+    '/analytics/readings-by-category/csv?date_from=2026-01-01&date_to=2026-01-31',
+    '/analytics/readings-by-category/excel?date_from=2026-01-01&date_to=2026-01-31',
 ])
 async def test_reports_permissions(reports_client, path):
     assert (await reports_client.get(
@@ -209,10 +216,10 @@ async def test_reports_permissions(reports_client, path):
     )).status_code == 403
 
 
-ANALYTICS = '/analytics/sales-by-category'
+ANALYTICS = '/analytics/readings-by-category'
 WEEK_DATA = [
-    {'category': 'Художественная литература', 'completed_books': 2},
-    {'category': 'История', 'completed_books': 1},
+    {'category': 'Художественная литература', 'completed_books': 2, 'avg_rating': 3.67},
+    {'category': 'История', 'completed_books': 1, 'avg_rating': 2.0},
 ]
 
 
@@ -235,8 +242,21 @@ async def test_category_report_includes_last_day(reports_client):
     assert response.status_code == 200
     # Книга Б дочитана в 23:59 и входит в обе категории.
     assert response.json() == [
-        {'category': 'История', 'completed_books': 1},
-        {'category': 'Художественная литература', 'completed_books': 1},
+        {'category': 'История', 'completed_books': 1, 'avg_rating': 2.0},
+        {'category': 'Художественная литература', 'completed_books': 1, 'avg_rating': 2.0},
+    ]
+
+
+async def test_category_rating_not_weighted_by_rereads(reports_client):
+    response = await reports_client.get(
+        URL + ANALYTICS, params=dates(ago(29).date(), TODAY)
+    )
+    assert response.status_code == 200
+    # Книга А дочитана дважды, но её отзывы учитываются по одному разу.
+    # Отзыв к недочитанной книге Г не входит в среднюю оценку.
+    assert response.json() == [
+        {'category': 'Художественная литература', 'completed_books': 3, 'avg_rating': 3.67},
+        {'category': 'История', 'completed_books': 1, 'avg_rating': 2.0},
     ]
 
 
@@ -255,28 +275,45 @@ def read_xlsx(content):
             for cell in row.findall('s:c', ns):
                 value = cell.findtext('s:v', namespaces=ns)
                 values.append(
-                    strings[int(value)] if cell.get('t') == 's' else int(value)
+                    strings[int(value)] if cell.get('t') == 's'
+                    else float(value) if value is not None else None
                 )
             rows.append(values)
     return rows
 
 
-@pytest.mark.parametrize('reports_client', [True, False], indirect=True)
-async def test_all_export_formats(reports_client):
-    params = dates(ago(6).date(), TODAY)
+@pytest.mark.parametrize(
+    ('reports_client', 'from_days', 'to_days', 'expected'),
+    [
+        (True, 6, 0, WEEK_DATA),
+        (False, 6, 0, []),
+        (True, 365, 365, [
+            {'category': 'Без отзывов', 'completed_books': 1, 'avg_rating': None},
+        ]),
+    ],
+    indirect=['reports_client'],
+)
+async def test_all_export_formats(reports_client, from_days, to_days, expected):
+    params = dates(ago(from_days).date(), ago(to_days).date())
     json_response = await reports_client.get(URL + ANALYTICS, params=params)
     assert json_response.status_code == 200
-    expected = json_response.json()
+    assert json_response.json() == expected
     csv_response = await reports_client.get(
         URL + ANALYTICS + '/csv', params=params
     )
     assert csv_response.status_code == 200
     assert csv_response.headers['content-type'].startswith('text/csv')
-    assert 'filename=sales_by_category.csv' in csv_response.headers['content-disposition']
+    assert 'filename=readings_by_category.csv' in csv_response.headers['content-disposition']
     assert csv_response.content.startswith(b'\xef\xbb\xbf')
-    rows = list(csv.DictReader(StringIO(csv_response.content.decode('utf-8-sig'))))
+    reader = csv.DictReader(StringIO(csv_response.content.decode('utf-8-sig')))
+    assert reader.fieldnames == ['category', 'completed_books', 'avg_rating']
+    rows = list(reader)
     assert [
-        {'category': row['category'], 'completed_books': int(row['completed_books'])}
+        {
+            'category': row['category'],
+            'completed_books': int(row['completed_books']),
+            'avg_rating': float(row['avg_rating']) if row['avg_rating'] else None,
+        }
         for row in rows
     ] == expected
 
@@ -285,10 +322,13 @@ async def test_all_export_formats(reports_client):
     assert excel.headers['content-type'] == (
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     )
-    assert 'filename=sales_by_category.xlsx' in excel.headers['content-disposition']
+    assert 'filename=readings_by_category.xlsx' in excel.headers['content-disposition']
     assert read_xlsx(excel.content) == [
-        ['category', 'completed_books'],
-        *[[row['category'], row['completed_books']] for row in expected],
+        ['category', 'completed_books', 'avg_rating'],
+        *[
+            [row['category'], row['completed_books'], row['avg_rating']]
+            for row in expected
+        ],
     ]
 
 
@@ -310,8 +350,16 @@ async def test_empty_date_range(reports_client):
 async def test_reports_registered_in_swagger(reports_client):
     schema = (await reports_client.get('/openapi.json')).json()
     for endpoint in (
-        '/dashboard/kpi', '/dashboard/sales-chart', '/dashboard/top-products',
+        '/dashboard/kpi', '/dashboard/reading-chart', '/dashboard/top-books',
         ANALYTICS, ANALYTICS + '/csv', ANALYTICS + '/excel',
         '/documents/invoice/{order_id}/pdf',
     ):
         assert 'get' in schema['paths'][URL + endpoint]
+
+    for old_path in (
+        '/dashboard/sales-chart', '/dashboard/top-products',
+        '/analytics/sales-by-category',
+        '/analytics/sales-by-category/csv',
+        '/analytics/sales-by-category/excel',
+    ):
+        assert URL + old_path not in schema['paths']

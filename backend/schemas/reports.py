@@ -14,17 +14,18 @@ class KPISummary(BaseModel):
     avg_rating: float | None
 
 
-class SalesChartData(BaseModel):
+class ReadingChartData(BaseModel):
     date: date
     total: int
 
 
-class TopProduct(BaseModel):
+class TopBook(BaseModel):
     book_id: int
     title: str
     read_count: int
 
 
-class CategorySales(BaseModel):
+class CategoryReadings(BaseModel):
     category: str
     completed_books: int
+    avg_rating: float | None
